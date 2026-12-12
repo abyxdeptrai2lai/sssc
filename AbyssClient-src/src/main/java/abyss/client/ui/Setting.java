@@ -66,6 +66,12 @@ public class Setting {
         }
     }
 
+    public int getModeIndex() { return modeIdx; }
+
+    public void setModeIndex(int index) {
+        if (!modes.isEmpty()) modeIdx = Math.max(0, Math.min(modes.size() - 1, index));
+    }
+
     public int getValue() { return numVal; }
     public void setValue(int v) {
         this.numVal = Math.max(minVal, Math.min(maxVal, v));
