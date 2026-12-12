@@ -1,6 +1,6 @@
 package abyss.client.mixin;
 
-import abyss.client.modules.impl.Xray;
+import abyss.client.module.pack.Xray;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.block.BlockRenderManager;
