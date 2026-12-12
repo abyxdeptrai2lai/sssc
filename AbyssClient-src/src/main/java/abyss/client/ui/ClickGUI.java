@@ -6,36 +6,84 @@ import abyss.client.module.ModuleManager;
 import abyss.client.util.ClientConfig;
 import abyss.client.util.ViSettingTranslator;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
+/**
+ * GRAVE-inspired Abyss menu.
+ * Left click: toggle module. Right click: open module settings.
+ * Middle click: bind a key. Right click a numeric setting: type a value.
+ */
 public class ClickGUI extends Screen {
-    private static final int BG = 0xE9101118;
-    private static final int PANEL = 0xF0181B25;
-    private static final int PANEL_ALT = 0xFF202431;
-    private static final int ACCENT = 0xFF6875FF;
-    private static final int ACCENT_DARK = 0xFF30365F;
-    private static final int TEXT = 0xFFF2F0F7;
-    private static final int MUTED = 0xFF9695A5;
-    private static final int ON = 0xFF20232C;
-    private static final int HOVER = 0xFF292D3B;
+    private static final int BG = 0xB9080A10;
+    private static final int FRAME = 0xF015161C;
+    private static final int HEADER = 0xFF17181E;
+    private static final int BAR = 0xFF1A1B22;
+    private static final int CARD = 0xFF1E2027;
+    private static final int CARD_HOVER = 0xFF252731;
+    private static final int BORDER = 0xFF252731;
+    private static final int ACCENT = 0xFF665BFF;
+    private static final int TEXT = 0xFFF3F3F7;
+    private static final int MUTED = 0xFF858792;
+    private static final int OFF = 0xFF30323B;
 
-    private final Map<Category, Integer> scroll = new EnumMap<>(Category.class);
-    private Category activeCategory = Category.PVP;
+    private enum Group {
+        COMBAT("Combat"),
+        MOVEMENT("Movement"),
+        VISUALS("Visuals"),
+        RENDER("Render"),
+        PLAYERS("Players"),
+        EXPLOITS("Exploits");
+
+        final String label;
+        Group(String label) { this.label = label; }
+    }
+
+    private static final Set<String> MOVEMENT_MODULES = Set.of(
+        "flight", "speed", "autosprint", "autowalk", "scaffold", "elytrafly",
+        "boatfly", "jesus", "safewalk", "parkour", "nofall", "noslow",
+        "velocity", "antiknockback", "antivoid", "fastplace", "fastbreak",
+        "airplace", "timer", "cameraclip"
+    );
+
+    private static final Set<String> PLAYER_MODULES = Set.of(
+        "playeresp", "nametags", "healthtags", "antibot", "middleclickfriend",
+        "totempopcount", "autolog", "autorespawn", "autoreconnect", "chatcoords",
+        "autogg", "betterchat", "antiafk", "basefinder", "autoeat", "autototem",
+        "keypearl", "autobuff", "autoexp", "autohotbarrefill", "autoreplenish",
+        "inventorycleaner", "autotool", "autostart"
+    );
+
+    private static final Set<String> RENDER_MODULES = Set.of(
+        "fullbright", "lowfire", "nocrystalanim", "nooverlay", "noweather",
+        "timechanger", "targethud", "armorhud", "arraylisthud", "waypoints",
+        "soundfilter", "tpsmeter", "fpsboost", "zoom"
+    );
+
+    private Group group = Group.COMBAT;
     private Module selected;
-    private Module hovered;
+    private Module binding;
+    private Setting editing;
+    private String numberBuffer = "";
     private String search = "";
-    private boolean listeningForKey;
-    private Setting editingNumber;
-    private String numberInput = "";
-    private int contentX, contentY, contentW, contentH, settingsX;
-    private static long lastOpenedMs;
+    private boolean searchFocused;
+    private int moduleScroll;
+    private int settingsScroll;
+    private final List<Module> visible = new ArrayList<>();
+    private boolean listDirty = true;
+
+    private int panelX, panelY, panelW, panelH;
+    private int searchX, searchY, searchW;
+    private int groupY, gridX, gridY, gridW, gridBottom;
+    private int settingsX, settingsW, settingsListY;
+    private int cardW, cardH, columns, rowsVisible;
+    private static volatile long lastOpenedMs;
 
     public ClickGUI() {
         super(Text.literal("Abyss Client"));
@@ -44,278 +92,380 @@ public class ClickGUI extends Screen {
     public static void markOpenedNow() { lastOpenedMs = System.currentTimeMillis(); }
     public static long getLastOpenedMs() { return lastOpenedMs; }
 
-    public static void setKeybindFor(String moduleName, int keyCode) {
-        Module m = findModule(moduleName);
-        if (m != null) {
-            m.setKey(keyCode);
-            ClientConfig.save();
-        }
-    }
-
     public static int getKeybindFor(String moduleName) {
-        Module m = findModule(moduleName);
-        return m == null ? -1 : m.getKey();
-    }
-
-    private static Module findModule(String name) {
-        if (name == null) return null;
-        for (Module m : ModuleManager.getInstance().getModules()) {
-            if (m.getName().equalsIgnoreCase(name)) return m;
+        if (moduleName == null) return -1;
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            if (module != null && module.getName().equalsIgnoreCase(moduleName)) {
+                return module.getKey();
+            }
         }
-        return null;
+        return -1;
     }
 
-    private List<Module> filteredModules() {
-        List<Module> result = new ArrayList<>();
-        String q = search.toLowerCase(Locale.ROOT);
-        for (Module m : ModuleManager.getInstance().getModules()) {
-            if (m.getCategory() != activeCategory) continue;
-            if (!q.isEmpty() && !m.getName().toLowerCase(Locale.ROOT).contains(q)
-                    && !m.getViName().toLowerCase(Locale.ROOT).contains(q)) continue;
-            result.add(m);
+    public static void setKeybindFor(String moduleName, int keyCode) {
+        if (moduleName == null) return;
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            if (module != null && module.getName().equalsIgnoreCase(moduleName)) {
+                module.setKey(keyCode);
+                ClientConfig.save();
+                return;
+            }
         }
-        return result;
     }
 
-    private void border(DrawContext c, int x, int y, int w, int h, int color) {
+    @Override public boolean shouldPause() { return false; }
+    @Override public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) { }
+
+    private void rebuildVisible() {
+        visible.clear();
+        String query = search.toLowerCase(Locale.ROOT).trim();
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            if (module == null || !matchesGroup(module)) continue;
+            String name = module.getName().toLowerCase(Locale.ROOT);
+            String viName = module.getViName() == null ? "" : module.getViName().toLowerCase(Locale.ROOT);
+            if (!query.isEmpty() && !name.contains(query) && !viName.contains(query)) continue;
+            visible.add(module);
+        }
+        listDirty = false;
+        moduleScroll = 0;
+    }
+
+    private boolean matchesGroup(Module module) {
+        String name = module.getName().toLowerCase(Locale.ROOT);
+        Category original = module.getCategory();
+        return switch (group) {
+            case COMBAT -> original == Category.PVP && !MOVEMENT_MODULES.contains(name);
+            case MOVEMENT -> MOVEMENT_MODULES.contains(name);
+            case VISUALS -> original == Category.ESP && !PLAYER_MODULES.contains(name);
+            case RENDER -> RENDER_MODULES.contains(name)
+                || (original == Category.MISC && !PLAYER_MODULES.contains(name) && !RENDER_MODULES.contains(name));
+            case PLAYERS -> PLAYER_MODULES.contains(name)
+                || (original == Category.SURVIVAL && !MOVEMENT_MODULES.contains(name))
+                || (original == Category.ESP && PLAYER_MODULES.contains(name))
+                || (original == Category.MISC && !RENDER_MODULES.contains(name));
+            case EXPLOITS -> original == Category.EXPLOIT;
+        };
+    }
+
+    private void layout() {
+        panelW = Math.min(width - 28, Math.max(720, (int)(width * 0.82)));
+        panelH = Math.min(height - 28, Math.max(500, (int)(height * 0.84)));
+        panelX = (width - panelW) / 2;
+        panelY = (height - panelH) / 2;
+
+        searchW = 238;
+        searchX = panelX + panelW - searchW - 22;
+        searchY = panelY + 13;
+
+        groupY = panelY + 104;
+        gridX = panelX + 18;
+        gridY = panelY + 148;
+        gridBottom = panelY + panelH - 18;
+
+        settingsW = selected == null ? 0 : Math.min(350, panelW / 3);
+        settingsX = selected == null ? panelX + panelW - 18 : panelX + panelW - settingsW - 18;
+        gridW = settingsX - gridX - (selected == null ? 0 : 14);
+
+        columns = gridW >= 900 ? 4 : gridW >= 650 ? 3 : 2;
+        int gap = 12;
+        cardW = (gridW - 24 - gap * (columns - 1)) / columns;
+        cardH = Math.min(210, Math.max(168, (panelH - 190) / 2));
+        rowsVisible = Math.max(1, (gridBottom - (gridY + 38) + gap) / (cardH + gap));
+        settingsListY = gridY + 66;
+    }
+
+    private void drawBorder(DrawContext c, int x, int y, int w, int h, int color) {
         c.fill(x, y, x + w, y + 1, color);
         c.fill(x, y + h - 1, x + w, y + h, color);
         c.fill(x, y, x + 1, y + h, color);
         c.fill(x + w - 1, y, x + w, y + h, color);
     }
 
-    @Override public boolean shouldPause() { return false; }
-    @Override public void renderBackground(DrawContext c, int mouseX, int mouseY, float delta) { }
+    private void drawTab(DrawContext c, String label, int x, int y, boolean active) {
+        int w = textRenderer.getWidth(label) + 28;
+        c.fill(x, y, x + w, y + 34, active ? 0xFF202129 : BAR);
+        if (active) c.fill(x, y + 31, x + w, y + 34, ACCENT);
+        c.drawTextWithShadow(textRenderer, label, x + 14, y + 12, active ? TEXT : MUTED);
+    }
 
     @Override
     public void render(DrawContext c, int mouseX, int mouseY, float delta) {
+        layout();
+        if (listDirty) rebuildVisible();
+
         c.fill(0, 0, width, height, BG);
-        int outerW = Math.min(1180, width - 28);
-        int outerH = Math.min(650, height - 28);
-        int ox = (width - outerW) / 2;
-        int oy = (height - outerH) / 2;
-        c.fill(ox, oy, ox + outerW, oy + outerH, PANEL);
-        border(c, ox, oy, outerW, outerH, 0xFF343746);
+        c.fill(panelX, panelY, panelX + panelW, panelY + panelH, FRAME);
+        drawBorder(c, panelX, panelY, panelW, panelH, BORDER);
 
-        c.fill(ox, oy, ox + outerW, oy + 42, PANEL_ALT);
-        c.drawTextWithShadow(textRenderer, "ABYSS", ox + 16, oy + 9, ACCENT);
-        c.drawTextWithShadow(textRenderer, "CLIENT  /  1.21.1", ox + 72, oy + 10, MUTED);
+        c.fill(panelX, panelY, panelX + panelW, panelY + 52, HEADER);
+        c.drawTextWithShadow(textRenderer, "ABYSS", panelX + 22, panelY + 17, TEXT);
+        c.drawTextWithShadow(textRenderer, "CLIENT", panelX + 112, panelY + 18, MUTED);
 
-        int searchW = 190;
-        int searchX = ox + outerW - searchW - 16;
-        c.fill(searchX, oy + 8, searchX + searchW, oy + 32, 0xFF12151D);
-        border(c, searchX, oy + 8, searchW, 24, 0xFF3B4050);
-        c.drawTextWithShadow(textRenderer, search.isEmpty() ? "Tim module..." : search, searchX + 8, oy + 16, search.isEmpty() ? MUTED : TEXT);
-        if (listeningForKey) c.drawTextWithShadow(textRenderer, "NHAN PHIM...", searchX - 105, oy + 16, ACCENT);
+        c.fill(searchX, searchY, searchX + searchW, searchY + 28, 0xFF111218);
+        drawBorder(c, searchX, searchY, searchW, 28, searchFocused ? ACCENT : BORDER);
+        String searchText = search.isEmpty() ? "⌕  Search modules" : "⌕  " + search;
+        c.drawTextWithShadow(textRenderer, searchText, searchX + 10, searchY + 10, search.isEmpty() ? MUTED : TEXT);
 
-        int tabY = oy + 52;
-        int tabX = ox + 16;
-        for (Category cat : Category.values()) {
-            String label = cat.name();
-            int tw = textRenderer.getWidth(label) + 20;
-            boolean active = cat == activeCategory;
-            c.fill(tabX, tabY, tabX + tw, tabY + 25, active ? ACCENT_DARK : PANEL_ALT);
-            if (active) c.fill(tabX, tabY + 23, tabX + tw, tabY + 25, ACCENT);
-            c.drawTextWithShadow(textRenderer, label, tabX + 10, tabY + 8, active ? TEXT : MUTED);
-            tabX += tw + 7;
+        int topX = panelX + 20;
+        int topY = panelY + 62;
+        String[] topTabs = {"Modules", "Config", "Friends", "HUD"};
+        for (String tab : topTabs) {
+            int tabWidth = textRenderer.getWidth(tab) + 28;
+            drawTab(c, tab, topX, topY, tab.equals("Modules"));
+            topX += tabWidth + 7;
         }
 
-        contentX = ox + 16;
-        contentY = oy + 88;
-        contentH = outerH - 104;
-        settingsX = selected == null ? ox + outerW - 16 : ox + outerW - 300;
-        contentW = settingsX - contentX - (selected == null ? 0 : 14);
-        c.fill(contentX, contentY, contentX + contentW, contentY + contentH, 0xA912151D);
-        if (selected != null) c.fill(settingsX, contentY, ox + outerW - 16, contentY + contentH, 0xFF141720);
-        border(c, contentX, contentY, contentW, contentH, 0xFF303544);
-        if (selected != null) border(c, settingsX, contentY, ox + outerW - 16 - settingsX, contentH, 0xFF303544);
-
-        c.drawTextWithShadow(textRenderer, activeCategory.name() + " MODULES", contentX + 12, contentY + 10, TEXT);
-        List<Module> modules = filteredModules();
-        c.drawTextWithShadow(textRenderer, modules.size() + " modules", contentX + contentW - 82, contentY + 10, MUTED);
-
-        int gridTop = contentY + 30;
-        int gap = 8;
-        int cardW = Math.max(150, (contentW - 36) / 4);
-        int cardH = 92;
-        int cols = Math.max(1, Math.min(4, (contentW - 16 + gap) / (cardW + gap)));
-        cardW = (contentW - 16 - (cols - 1) * gap) / cols;
-        int rowsVisible = Math.max(1, (contentH - 42) / (cardH + gap));
-        int maxScroll = Math.max(0, (int)Math.ceil(modules.size() / (double)cols) - rowsVisible);
-        int offset = Math.max(0, Math.min(scroll.getOrDefault(activeCategory, 0), maxScroll));
-        scroll.put(activeCategory, offset);
-        hovered = null;
-
-        for (int i = offset * cols; i < modules.size() && i < (offset + rowsVisible) * cols; i++) {
-            Module m = modules.get(i);
-            int local = i - offset * cols;
-            int x = contentX + 8 + (local % cols) * (cardW + gap);
-            int y = gridTop + (local / cols) * (cardH + gap);
-            boolean over = mouseX >= x && mouseX <= x + cardW && mouseY >= y && mouseY <= y + cardH;
-            if (over) hovered = m;
-            boolean enabled = m.isEnabled();
-            c.fill(x, y, x + cardW, y + cardH, enabled ? 0xFF222630 : (over ? 0xFF242731 : 0xFF1B1E26));
-            border(c, x, y, cardW, cardH, selected == m ? ACCENT : 0xFF242832);
-            c.drawTextWithShadow(textRenderer, "?", x + 13, y + 12, MUTED);
-            int sw = 34, sh = 16, sx = x + cardW - 58, sy = y + 12;
-            c.fill(sx, sy, sx + sw, sy + sh, enabled ? ACCENT : 0xFF11141A);
-            c.fill(enabled ? sx + 18 : sx + 2, sy + 2, enabled ? sx + 32 : sx + 16, sy + 14, 0xFFF4F5FF);
-            c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 17, y + 12, MUTED);
-            c.drawTextWithShadow(textRenderer, m.getName(), x + 12, y + cardH - 23, enabled ? TEXT : 0xFF9B9DA8);
-            String bind = m.getKey() > 0 ? keyName(m.getKey()) : "";
-            if (!bind.isEmpty()) c.drawTextWithShadow(textRenderer, bind, x + 12, y + cardH - 10, MUTED);
+        int catX = panelX + 20;
+        String[] groupLabels = {"Combat", "Movement", "Visuals", "Render", "Players", "Exploits"};
+        for (Group item : Group.values()) {
+            int tabWidth = textRenderer.getWidth(item.label) + 28;
+            drawTab(c, item.label, catX, groupY, item == group);
+            catX += tabWidth + 7;
         }
 
-        if (selected != null) renderSettings(c, mouseX, mouseY, settingsX, contentY, ox + outerW - 16, contentH);
+        if (listDirty) rebuildVisible();
+        c.fill(gridX, gridY, gridX + gridW, gridBottom, BAR);
+        c.drawTextWithShadow(textRenderer, group.label.toUpperCase(Locale.ROOT), gridX + 14, gridY + 12, TEXT);
+        c.drawTextWithShadow(textRenderer, visible.size() + " modules", gridX + gridW - 92, gridY + 12, MUTED);
+
+        int listY = gridY + 38;
+        int gap = 12;
+        int maxScroll = Math.max(0, (int)Math.ceil(visible.size() / (double)columns) - rowsVisible);
+        moduleScroll = Math.max(0, Math.min(moduleScroll, maxScroll));
+
+        for (int i = moduleScroll * columns;
+             i < visible.size() && i < (moduleScroll + rowsVisible) * columns; i++) {
+            Module module = visible.get(i);
+            int local = i - moduleScroll * columns;
+            int x = gridX + 12 + (local % columns) * (cardW + gap);
+            int y = listY + (local / columns) * (cardH + gap);
+            boolean hover = mouseX >= x && mouseX <= x + cardW && mouseY >= y && mouseY <= y + cardH;
+            boolean enabled = module.isEnabled();
+
+            c.fill(x, y, x + cardW, y + cardH, hover ? CARD_HOVER : CARD);
+            drawBorder(c, x, y, cardW, cardH, selected == module ? ACCENT : BORDER);
+            c.drawTextWithShadow(textRenderer, "?", x + 16, y + 16, MUTED);
+
+            int toggleX = x + cardW - 74;
+            int toggleY = y + 14;
+            c.fill(toggleX, toggleY, toggleX + 40, toggleY + 20, enabled ? ACCENT : OFF);
+            c.fill(enabled ? toggleX + 22 : toggleX + 2, toggleY + 2,
+                   enabled ? toggleX + 38 : toggleX + 18, toggleY + 18, 0xFFF7F7FA);
+            c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 22, y + 16, MUTED);
+
+            c.drawTextWithShadow(textRenderer, module.getName(), x + 18, y + cardH - 34, enabled ? TEXT : MUTED);
+            String key = module.getKey() >= 0
+                ? InputUtil.fromKeyCode(module.getKey(), 0).getLocalizedText().getString() : "";
+            if (!key.isEmpty()) c.drawTextWithShadow(textRenderer, key, x + 18, y + cardH - 17, MUTED);
+            c.drawTextWithShadow(textRenderer, "☆", x + cardW - 26, y + cardH - 34, MUTED);
+        }
+
+        if (selected != null) renderSettings(c, mouseX, mouseY);
         super.render(c, mouseX, mouseY, delta);
     }
 
-    private void renderSettings(DrawContext c, int mouseX, int mouseY, int x, int y, int right, int h) {
-        c.drawTextWithShadow(textRenderer, "SETTINGS", x + 12, y + 10, TEXT);
-        if (selected == null) {
-            c.drawTextWithShadow(textRenderer, "Chon module de xem", x + 12, y + 34, MUTED);
-            c.drawTextWithShadow(textRenderer, "Chuột phải: Settings", x + 12, y + 50, MUTED);
-            c.drawTextWithShadow(textRenderer, "Chuột giữa: Gan phim", x + 12, y + 64, MUTED);
-            return;
+    private void renderSettings(DrawContext c, int mouseX, int mouseY) {
+        c.fill(settingsX, gridY, settingsX + settingsW, gridBottom, PANEL);
+        drawBorder(c, settingsX, gridY, settingsW, gridBottom - gridY, BORDER);
+        c.drawTextWithShadow(textRenderer, "SETTINGS", settingsX + 16, gridY + 14, TEXT);
+        c.drawTextWithShadow(textRenderer, selected.getName(), settingsX + 16, gridY + 40, ACCENT);
+
+        String description = selected.getViDescription();
+        if (description != null && !description.isBlank()) {
+            String shortDescription = description.length() > 42 ? description.substring(0, 42) + "..." : description;
+            c.drawTextWithShadow(textRenderer, shortDescription, settingsX + 16, gridY + 54, MUTED);
         }
-        c.drawTextWithShadow(textRenderer, selected.getName(), x + 12, y + 34, ACCENT);
-        c.drawTextWithShadow(textRenderer, selected.getViDescription(), x + 12, y + 49, MUTED);
-        int rowY = y + 72;
-        int row = 25;
+
         List<Setting> settings = selected.getSettings();
-        for (int i = 0; i < settings.size() && rowY + i * row < y + h - 8; i++) {
-            Setting s = settings.get(i);
-            int sy = rowY + i * row;
-            boolean over = mouseX >= x + 8 && mouseX <= right - 8 && mouseY >= sy && mouseY < sy + 21;
-            c.fill(x + 8, sy, right - 8, sy + 21, over ? HOVER : PANEL_ALT);
-            String label = ViSettingTranslator.translate(s.getName());
-            c.drawTextWithShadow(textRenderer, label, x + 14, sy + 7, TEXT);
-            String value = editingNumber == s ? numberInput + "_" : s.formatValue();
-            int vw = textRenderer.getWidth(value);
-            c.drawTextWithShadow(textRenderer, value, right - vw - 15, sy + 7, ACCENT);
+        int rowHeight = 31;
+        int availableRows = Math.max(1, (gridBottom - settingsListY - 54) / rowHeight);
+        int maxScroll = Math.max(0, settings.size() - availableRows);
+        settingsScroll = Math.max(0, Math.min(settingsScroll, maxScroll));
+
+        for (int i = settingsScroll; i < settings.size() && i < settingsScroll + availableRows; i++) {
+            Setting setting = settings.get(i);
+            int row = i - settingsScroll;
+            int y = settingsListY + row * rowHeight;
+            c.fill(settingsX + 10, y, settingsX + settingsW - 10, y + 26, CARD);
+            String label = ViSettingTranslator.translate(setting.getName());
+            c.drawTextWithShadow(textRenderer, label, settingsX + 18, y + 9, TEXT);
+
+            String value = editing == setting ? numberBuffer + "_" : setting.formatValue();
+            int valueWidth = textRenderer.getWidth(value);
+            c.drawTextWithShadow(textRenderer, value,
+                settingsX + settingsW - valueWidth - 18, y + 9,
+                editing == setting ? 0xFFFFD479 : (setting.getType() == Setting.Type.BOOLEAN && setting.isEnabled() ? ACCENT : MUTED));
         }
-        if (settings.isEmpty()) c.drawTextWithShadow(textRenderer, "Module nay chua co tuy chon.", x + 12, rowY, MUTED);
+
+        if (editing != null) {
+            c.drawTextWithShadow(textRenderer, "Nhập số rồi Enter để lưu", settingsX + 14, gridBottom - 38, 0xFFFFD479);
+            c.drawTextWithShadow(textRenderer, "Esc để hủy", settingsX + 14, gridBottom - 23, MUTED);
+        } else {
+            c.drawTextWithShadow(textRenderer, "Chuột trái: đổi giá trị", settingsX + 14, gridBottom - 25, MUTED);
+        }
     }
 
-    private static String keyName(int key) {
-        if (key == GLFW.GLFW_KEY_TAB) return "TAB";
-        if (key == GLFW.GLFW_KEY_SPACE) return "SPACE";
-        if (key == GLFW.GLFW_KEY_LEFT_SHIFT) return "LSHIFT";
-        if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) return "RSHIFT";
-        return key >= 32 && key <=  Z_KEY_MAX ? Character.toString((char)key) : "K:" + key;
+    private Module moduleAt(double mouseX, double mouseY) {
+        int listY = gridY + 38;
+        int gap = 12;
+        for (int i = moduleScroll * columns;
+             i < visible.size() && i < (moduleScroll + rowsVisible) * columns; i++) {
+            int local = i - moduleScroll * columns;
+            int x = gridX + 12 + (local % columns) * (cardW + gap);
+            int y = listY + (local / columns) * (cardH + gap);
+            if (mouseX >= x && mouseX <= x + cardW && mouseY >= y && mouseY <= y + cardH) return visible.get(i);
+        }
+        return null;
     }
-    private static final int Z_KEY_MAX = 90;
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        int outerW = Math.min(1180, width - 28);
-        int outerH = Math.min(650, height - 28);
-        int ox = (width - outerW) / 2;
-        int oy = (height - outerH) / 2;
-        int tabX = ox + 16;
-        int tabY = oy + 52;
-        for (Category cat : Category.values()) {
-            int tw = textRenderer.getWidth(cat.name()) + 20;
-            if (mx >= tabX && mx <= tabX + tw && my >= tabY && my <= tabY + 25) {
-                activeCategory = cat;
-                return true;
-            }
-            tabX += tw + 7;
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        layout();
+        if (mouseX >= searchX && mouseX <= searchX + searchW && mouseY >= searchY && mouseY <= searchY + 28) {
+            searchFocused = true;
+            return true;
         }
-        if (hovered != null) {
-            if (button == 0) {
-                hovered.toggle();
-                ClientConfig.save();
-                return true;
-            }
-            if (button == 1) {
-                selected = selected == hovered ? null : hovered;
-                return true;
-            }
-            if (button == 2) {
-                selected = hovered;
-                listeningForKey = true;
-                return true;
+        searchFocused = false;
+
+        if (mouseY >= groupY && mouseY <= groupY + 34) {
+            int x = panelX + 20;
+            for (Group item : Group.values()) {
+                int w = textRenderer.getWidth(item.label) + 28;
+                if (mouseX >= x && mouseX <= x + w) {
+                    group = item;
+                    selected = null;
+                    settingsScroll = 0;
+                    listDirty = true;
+                    return true;
+                }
+                x += w + 7;
             }
         }
-        if (selected != null && (button == 0 || button == 1)) {
-            int rowY = contentY + 72;
+
+        if (selected != null && mouseX >= settingsX && mouseX <= settingsX + settingsW
+                && mouseY >= settingsListY && mouseY < gridBottom - 48) {
+            int index = settingsScroll + (int)((mouseY - settingsListY) / 31);
             List<Setting> settings = selected.getSettings();
-            for (int i = 0; i < settings.size(); i++) {
-                int sy = rowY + i * 25;
-                if (mx >= settingsX + 8 && mx <= width - 20 && my >= sy && my < sy + 21) {
-                    Setting s = settings.get(i);
-                    if (s.getType() == Setting.Type.NUMBER && button == 1) {
-                        editingNumber = s;
-                        numberInput = Integer.toString(s.getValue());
-                        return true;
-                    }
-                    if (button == 1) return true;
-                    editingNumber = null;
-                    if (s.getType() == Setting.Type.BOOLEAN) s.toggleBool();
-                    else if (s.getType() == Setting.Type.MODE) s.cycleMode();
-                    else s.stepValue(mx > settingsX + 120 ? 1 : -1);
+            if (index >= 0 && index < settings.size()) {
+                Setting setting = settings.get(index);
+                if (button == 1 && setting.getType() == Setting.Type.NUMBER) {
+                    editing = setting;
+                    numberBuffer = Integer.toString(setting.getValue());
+                    return true;
+                }
+                if (button == 0) {
+                    editing = null;
+                    if (setting.getType() == Setting.Type.BOOLEAN) setting.toggleBool();
+                    else if (setting.getType() == Setting.Type.MODE) setting.cycleMode();
+                    else setting.stepValue(mouseX > settingsX + settingsW / 2 ? 1 : -1);
                     ClientConfig.save();
                     return true;
                 }
             }
         }
-        return super.mouseClicked(mx, my, button);
+
+        if (mouseY >= gridY + 38 && mouseY < gridBottom && mouseX >= gridX && mouseX <= gridX + gridW) {
+            Module module = moduleAt(mouseX, mouseY);
+            if (module != null) {
+                if (button == 0) {
+                    module.toggle();
+                    ClientConfig.save();
+                    return true;
+                }
+                if (button == 1) {
+                    selected = module;
+                    settingsScroll = 0;
+                    editing = null;
+                    return true;
+                }
+                if (button == 2) {
+                    binding = module;
+                    editing = null;
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (editingNumber != null) {
+        if (binding != null) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) binding = null;
+            else {
+                binding.setKey(keyCode);
+                binding = null;
+                ClientConfig.save();
+            }
+            return true;
+        }
+
+        if (editing != null) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                try { if (!numberInput.isBlank() && !numberInput.equals("-")) editingNumber.setValue(Integer.parseInt(numberInput)); }
-                catch (NumberFormatException ignored) {}
-                editingNumber = null;
+                try {
+                    if (!numberBuffer.isBlank() && !numberBuffer.equals("-")) editing.setValue(Integer.parseInt(numberBuffer));
+                } catch (NumberFormatException ignored) { }
+                editing = null;
                 ClientConfig.save();
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { editingNumber = null; return true; }
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !numberInput.isEmpty()) {
-                numberInput = numberInput.substring(0, numberInput.length() - 1);
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { editing = null; return true; }
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !numberBuffer.isEmpty()) {
+                numberBuffer = numberBuffer.substring(0, numberBuffer.length() - 1);
                 return true;
             }
             return true;
         }
-        if (listeningForKey && selected != null) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE) selected.setKey(-1);
-            else selected.setKey(keyCode);
-            listeningForKey = false;
-            ClientConfig.save();
-            return true;
+
+        if (searchFocused) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { searchFocused = false; return true; }
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+                search = search.substring(0, search.length() - 1);
+                listDirty = true;
+                return true;
+            }
+            if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_A) {
+                search = "";
+                listDirty = true;
+                return true;
+            }
+            return super.keyPressed(keyCode, scanCode, modifiers);
         }
+
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) { close(); return true; }
-        if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
-            search = search.substring(0, search.length() - 1);
-            return true;
-        }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
-        if (editingNumber != null) {
-            if (Character.isDigit(chr) && numberInput.length() < 9) numberInput += chr;
-            else if (chr == '-' && numberInput.isEmpty()) numberInput = "-";
+        if (editing != null) {
+            if (Character.isDigit(chr) && numberBuffer.length() < 9) numberBuffer += chr;
+            else if (chr == '-' && numberBuffer.isEmpty()) numberBuffer = "-";
             return true;
         }
-        if (!listeningForKey && !Character.isISOControl(chr) && search.length() < 32) {
+        if (searchFocused && !Character.isISOControl(chr) && search.length() < 48) {
             search += chr;
+            listDirty = true;
             return true;
         }
         return super.charTyped(chr, modifiers);
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-        if (mx >= contentX && mx <= settingsX && my >= contentY && my <= contentY + contentH) {
-            scroll.put(activeCategory, Math.max(0, scroll.getOrDefault(activeCategory, 0) + (vertical < 0 ? 1 : -1)));
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        layout();
+        if (selected != null && mouseX >= settingsX && mouseX <= settingsX + settingsW) {
+            int rows = Math.max(1, (gridBottom - settingsListY - 54) / 31);
+            int max = Math.max(0, selected.getSettings().size() - rows);
+            settingsScroll = Math.max(0, Math.min(max, settingsScroll + (vertical < 0 ? 1 : -1)));
             return true;
         }
-        return super.mouseScrolled(mx, my, horizontal, vertical);
+        if (mouseX >= gridX && mouseX <= gridX + gridW) {
+            int max = Math.max(0, (int)Math.ceil(visible.size() / (double)columns) - rowsVisible);
+            moduleScroll = Math.max(0, Math.min(max, moduleScroll + (vertical < 0 ? 1 : -1)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
     @Override

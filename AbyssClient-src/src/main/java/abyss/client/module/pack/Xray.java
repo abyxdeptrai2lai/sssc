@@ -13,12 +13,17 @@ import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
 
+/**
+ * Xray scanner processes a small slice each client tick instead of scanning
+ * the entire nearby volume in one tick. This avoids large frame-time spikes.
+ */
 public class Xray extends Module {
     private static volatile Xray INSTANCE;
-    private static final int RADIUS_XZ = 14;
-    private static final int RADIUS_Y = 10;
+    private static final int RADIUS_XZ = 12;
+    private static final int RADIUS_Y = 8;
     private static final int MAX_ORES = 450;
-    private static final long SCAN_INTERVAL_MS = 160L;
+    private static final int CHECKS_PER_TICK = 400;
+    private static final long SCAN_INTERVAL_MS = 1800L;
 
     public boolean throughWalls = true;
     public boolean tracerLines = true;
@@ -32,8 +37,17 @@ public class Xray extends Module {
 
     private final Map<String, Boolean> options = new LinkedHashMap<>();
     private final List<BlockPos> foundOres = new ArrayList<>();
-    private long lastScanMs = 0L;
-    private BlockPos lastOrigin = null;
+    private final List<BlockPos> scanResults = new ArrayList<>(256);
+
+    private long lastScanMs;
+    private BlockPos lastOrigin;
+    private BlockPos scanOrigin;
+    private boolean scanActive;
+    private boolean scanRequested = true;
+
+    private int minX, maxX, minY, maxY, minZ, maxZ;
+    private int scanX, scanY, scanZ;
+
     private final Setting throughWallsSetting = addAndReturn(Setting.bool("ThroughWalls", true));
     private final Setting tracerLinesSetting = addAndReturn(Setting.bool("TracerLines", true));
     private final Setting diamondSetting = addAndReturn(Setting.bool("Diamond", true));
@@ -55,6 +69,19 @@ public class Xray extends Module {
         return setting;
     }
 
+    public static boolean shouldHide(net.minecraft.block.BlockState state) {
+        Xray x = INSTANCE;
+        if (x == null || !x.isEnabled() || state == null || state.isAir() || !x.throughWalls) return false;
+
+        Block block = state.getBlock();
+        if (x.isTargetOre(block) || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.SPAWNER) return false;
+
+        return block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.DIRT || block == Blocks.GRAVEL
+            || block == Blocks.NETHERRACK || block == Blocks.END_STONE || block == Blocks.SAND || block == Blocks.RED_SAND
+            || block == Blocks.GRASS_BLOCK || block == Blocks.COBBLESTONE || block == Blocks.TUFF || block == Blocks.ANDESITE
+            || block == Blocks.DIORITE || block == Blocks.GRANITE;
+    }
+
     private void syncFieldsFromSettings() {
         throughWalls = throughWallsSetting.isEnabled();
         tracerLines = tracerLinesSetting.isEnabled();
@@ -67,18 +94,8 @@ public class Xray extends Module {
         iron = ironSetting.isEnabled();
     }
 
-    public static boolean shouldHide(net.minecraft.block.BlockState state) {
-        Xray x = INSTANCE;
-        if (x == null || !x.isEnabled() || state == null || state.isAir() || !x.throughWalls) return false;
-        Block block = state.getBlock();
-        if (x.isTargetOre(block) || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.SPAWNER) return false;
-        return block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.DIRT || block == Blocks.GRAVEL
-            || block == Blocks.NETHERRACK || block == Blocks.END_STONE || block == Blocks.SAND || block == Blocks.RED_SAND
-            || block == Blocks.GRASS_BLOCK || block == Blocks.COBBLESTONE || block == Blocks.TUFF || block == Blocks.ANDESITE
-            || block == Blocks.DIORITE || block == Blocks.GRANITE;
-    }
-
     public Map<String, Boolean> getOptions() {
+        syncFieldsFromSettings();
         syncFromFields();
         return options;
     }
@@ -86,20 +103,20 @@ public class Xray extends Module {
     public void toggleOption(String key) {
         if (key == null) return;
         switch (key) {
-            case "ThroughWalls" -> throughWalls = !throughWalls;
-            case "TracerLines" -> tracerLines = !tracerLines;
-            case "Diamond" -> diamond = !diamond;
-            case "Emerald" -> emerald = !emerald;
-            case "Gold" -> gold = !gold;
-            case "AncientDebris" -> ancientDebris = !ancientDebris;
-            case "Redstone" -> redstone = !redstone;
-            case "Lapis" -> lapis = !lapis;
-            case "Iron" -> iron = !iron;
-            default -> {}
+            case "ThroughWalls" -> throughWallsSetting.toggleBool();
+            case "TracerLines" -> tracerLinesSetting.toggleBool();
+            case "Diamond" -> diamondSetting.toggleBool();
+            case "Emerald" -> emeraldSetting.toggleBool();
+            case "Gold" -> goldSetting.toggleBool();
+            case "AncientDebris" -> ancientDebrisSetting.toggleBool();
+            case "Redstone" -> redstoneSetting.toggleBool();
+            case "Lapis" -> lapisSetting.toggleBool();
+            case "Iron" -> ironSetting.toggleBool();
+            default -> { return; }
         }
+        syncFieldsFromSettings();
         syncFromFields();
-        lastScanMs = 0L;
-        rescanIfNeeded(true);
+        scanRequested = true;
     }
 
     private void syncFromFields() {
@@ -116,14 +133,18 @@ public class Xray extends Module {
 
     @Override
     public void onEnable() {
-        lastScanMs = 0L;
-        lastOrigin = null;
+        scanRequested = true;
+        scanActive = false;
+        scanResults.clear();
         foundOres.clear();
-        rescanIfNeeded(true);
+        lastOrigin = null;
     }
 
     @Override
     public void onDisable() {
+        scanActive = false;
+        scanRequested = false;
+        scanResults.clear();
         foundOres.clear();
         lastOrigin = null;
     }
@@ -131,9 +152,86 @@ public class Xray extends Module {
     @Override
     public void onTick() {
         if (!isEnabled()) return;
+
         syncFieldsFromSettings();
         syncFromFields();
-        rescanIfNeeded(false);
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.player == null || mc.world == null) {
+            scanActive = false;
+            foundOres.clear();
+            lastOrigin = null;
+            return;
+        }
+
+        BlockPos current = mc.player.getBlockPos();
+        long now = System.currentTimeMillis();
+        boolean movedEnough = lastOrigin == null || current.getSquaredDistance(lastOrigin) >= 16.0;
+
+        if (!scanActive && (scanRequested || movedEnough || now - lastScanMs >= SCAN_INTERVAL_MS)) {
+            beginScan(mc, current, now);
+        }
+        if (scanActive) processScanBatch(mc);
+    }
+
+    private void beginScan(MinecraftClient mc, BlockPos origin, long now) {
+        scanOrigin = origin.toImmutable();
+        lastOrigin = scanOrigin;
+        minX = origin.getX() - RADIUS_XZ;
+        maxX = origin.getX() + RADIUS_XZ;
+        minY = Math.max(mc.world.getBottomY(), origin.getY() - RADIUS_Y);
+        maxY = Math.min(mc.world.getTopY() - 1, origin.getY() + RADIUS_Y);
+        minZ = origin.getZ() - RADIUS_XZ;
+        maxZ = origin.getZ() + RADIUS_XZ;
+        scanX = minX;
+        scanY = minY;
+        scanZ = minZ;
+        scanResults.clear();
+        scanActive = true;
+        scanRequested = false;
+        lastScanMs = now;
+    }
+
+    private void processScanBatch(MinecraftClient mc) {
+        if (mc.world == null || mc.player == null) {
+            scanActive = false;
+            scanResults.clear();
+            return;
+        }
+
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        int checked = 0;
+        while (scanActive && checked < CHECKS_PER_TICK) {
+            pos.set(scanX, scanY, scanZ);
+            Block block = mc.world.getBlockState(pos).getBlock();
+            if (isTargetOre(block)) {
+                scanResults.add(pos.toImmutable());
+                if (scanResults.size() >= MAX_ORES) {
+                    scanActive = false;
+                }
+            }
+            advanceCursor();
+            checked++;
+        }
+
+        if (!scanActive) {
+            foundOres.clear();
+            foundOres.addAll(scanResults);
+            scanResults.clear();
+        }
+    }
+
+    private void advanceCursor() {
+        scanZ++;
+        if (scanZ > maxZ) {
+            scanZ = minZ;
+            scanY++;
+            if (scanY > maxY) {
+                scanY = minY;
+                scanX++;
+                if (scanX > maxX) scanActive = false;
+            }
+        }
     }
 
     public boolean isTargetOre(Block block) {
@@ -149,56 +247,6 @@ public class Xray extends Module {
     }
 
     public List<BlockPos> getFoundOres() {
-        if (!isEnabled()) return Collections.emptyList();
-        rescanIfNeeded(false);
-        return foundOres;
-    }
-
-    private void rescanIfNeeded(boolean force) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || mc.player == null || mc.world == null) {
-            foundOres.clear();
-            return;
-        }
-
-        BlockPos origin = mc.player.getBlockPos();
-        long now = System.currentTimeMillis();
-        boolean moved = lastOrigin == null || origin.getSquaredDistance(lastOrigin) >= 2.0;
-
-        if (!force && !moved && (now - lastScanMs) < SCAN_INTERVAL_MS) {
-            return;
-        }
-
-        lastScanMs = now;
-        lastOrigin = origin;
-
-        List<BlockPos> next = new ArrayList<>(256);
-        BlockPos.Mutable pos = new BlockPos.Mutable();
-
-        int minX = origin.getX() - RADIUS_XZ;
-        int maxX = origin.getX() + RADIUS_XZ;
-        int minY = Math.max(mc.world.getBottomY(), origin.getY() - RADIUS_Y);
-        int maxY = Math.min(mc.world.getTopY() - 1, origin.getY() + RADIUS_Y);
-        int minZ = origin.getZ() - RADIUS_XZ;
-        int maxZ = origin.getZ() + RADIUS_XZ;
-
-        outer:
-        for (int x = minX; x <= maxX; x++) {
-            for (int y = minY; y <= maxY; y++) {
-                for (int z = minZ; z <= maxZ; z++) {
-                    pos.set(x, y, z);
-                    Block block = mc.world.getBlockState(pos).getBlock();
-                    if (isTargetOre(block)) {
-                        next.add(pos.toImmutable());
-                        if (next.size() >= MAX_ORES) {
-                            break outer;
-                        }
-                    }
-                }
-            }
-        }
-
-        foundOres.clear();
-        foundOres.addAll(next);
+        return isEnabled() ? foundOres : Collections.emptyList();
     }
 }
