@@ -462,6 +462,8 @@ public class ViSettingTranslator {
         EXACT.put("lapisore", "Quặng Lưu ly");
         EXACT.put("coalore", "Quặng Than");
         EXACT.put("copperore", "Quặng Đồng");
+        EXACT.put("quartzanddebris", "Thạch anh và Cổ vật");
+        EXACT.put("spawners", "Máy tạo quái");
         EXACT.put("quartzore", "Quặng Thạch anh");
         EXACT.put("bluediamondglow", "Làm nổi bật xanh Kim cương");
         EXACT.put("showoretracer", "Hiện đường dẫn tới quặng");

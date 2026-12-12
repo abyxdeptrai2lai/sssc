@@ -13,10 +13,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
 
-/**
- * Xray scanner processes a small slice each client tick instead of scanning
- * the entire nearby volume in one tick. This avoids large frame-time spikes.
- */
+/** Incremental Xray scan; block lookups are spread across client ticks. */
 public class Xray extends Module {
     private static volatile Xray INSTANCE;
     private static final int RADIUS_XZ = 12;
@@ -27,13 +24,17 @@ public class Xray extends Module {
 
     public boolean throughWalls = true;
     public boolean tracerLines = true;
+    public boolean coalOre = true;
+    public boolean iron = true;
+    public boolean gold = true;
     public boolean diamond = true;
     public boolean emerald = true;
-    public boolean gold = true;
-    public boolean ancientDebris = true;
-    public boolean redstone = true;
     public boolean lapis = true;
-    public boolean iron = true;
+    public boolean redstone = true;
+    public boolean copperOre = false;
+    public boolean quartzAndDebris = true;
+    public boolean chests = true;
+    public boolean spawners = true;
 
     private final Map<String, Boolean> options = new LinkedHashMap<>();
     private final List<BlockPos> foundOres = new ArrayList<>();
@@ -41,26 +42,29 @@ public class Xray extends Module {
 
     private long lastScanMs;
     private BlockPos lastOrigin;
-    private BlockPos scanOrigin;
     private boolean scanActive;
     private boolean scanRequested = true;
-
     private int minX, maxX, minY, maxY, minZ, maxZ;
     private int scanX, scanY, scanZ;
 
     private final Setting throughWallsSetting = addAndReturn(Setting.bool("ThroughWalls", true));
     private final Setting tracerLinesSetting = addAndReturn(Setting.bool("TracerLines", true));
-    private final Setting diamondSetting = addAndReturn(Setting.bool("Diamond", true));
-    private final Setting emeraldSetting = addAndReturn(Setting.bool("Emerald", true));
-    private final Setting goldSetting = addAndReturn(Setting.bool("Gold", true));
-    private final Setting ancientDebrisSetting = addAndReturn(Setting.bool("AncientDebris", true));
-    private final Setting redstoneSetting = addAndReturn(Setting.bool("Redstone", true));
-    private final Setting lapisSetting = addAndReturn(Setting.bool("Lapis", true));
-    private final Setting ironSetting = addAndReturn(Setting.bool("Iron", true));
+    private final Setting coalOreSetting = addAndReturn(Setting.bool("CoalOre", true));
+    private final Setting ironSetting = addAndReturn(Setting.bool("IronOre", true));
+    private final Setting goldSetting = addAndReturn(Setting.bool("GoldOre", true));
+    private final Setting diamondSetting = addAndReturn(Setting.bool("DiamondOre", true));
+    private final Setting emeraldSetting = addAndReturn(Setting.bool("EmeraldOre", true));
+    private final Setting lapisSetting = addAndReturn(Setting.bool("LapisOre", true));
+    private final Setting redstoneSetting = addAndReturn(Setting.bool("RedstoneOre", true));
+    private final Setting copperOreSetting = addAndReturn(Setting.bool("CopperOre", false));
+    private final Setting quartzAndDebrisSetting = addAndReturn(Setting.bool("QuartzAndDebris", true));
+    private final Setting chestsSetting = addAndReturn(Setting.bool("Chests", true));
+    private final Setting spawnersSetting = addAndReturn(Setting.bool("Spawners", true));
 
     public Xray() {
-        super("Xray", "World-anchored ore ESP with per-ore toggles and tracer beam", Category.ESP);
+        super("Xray", "Xray with per-ore filters, chest and spawner visibility", Category.ESP);
         INSTANCE = this;
+        syncFieldsFromSettings();
         syncFromFields();
     }
 
@@ -69,29 +73,69 @@ public class Xray extends Module {
         return setting;
     }
 
+    public static Xray getInstance() {
+        return INSTANCE;
+    }
+
     public static boolean shouldHide(net.minecraft.block.BlockState state) {
         Xray x = INSTANCE;
         if (x == null || !x.isEnabled() || state == null || state.isAir() || !x.throughWalls) return false;
 
         Block block = state.getBlock();
-        if (x.isTargetOre(block) || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.SPAWNER) return false;
+        if (x.isTargetOre(block)) return false;
+        if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) return !x.chests;
+        if (block == Blocks.SPAWNER) return !x.spawners;
+        if (isAnyOreBlock(block)) return true;
 
-        return block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.DIRT || block == Blocks.GRAVEL
-            || block == Blocks.NETHERRACK || block == Blocks.END_STONE || block == Blocks.SAND || block == Blocks.RED_SAND
-            || block == Blocks.GRASS_BLOCK || block == Blocks.COBBLESTONE || block == Blocks.TUFF || block == Blocks.ANDESITE
+        return block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.DIRT
+            || block == Blocks.GRAVEL || block == Blocks.NETHERRACK || block == Blocks.END_STONE
+            || block == Blocks.SAND || block == Blocks.RED_SAND || block == Blocks.GRASS_BLOCK
+            || block == Blocks.COBBLESTONE || block == Blocks.TUFF || block == Blocks.ANDESITE
             || block == Blocks.DIORITE || block == Blocks.GRANITE;
+    }
+
+    private static boolean isAnyOreBlock(Block block) {
+        return block == Blocks.COAL_ORE || block == Blocks.DEEPSLATE_COAL_ORE
+            || block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE
+            || block == Blocks.GOLD_ORE || block == Blocks.DEEPSLATE_GOLD_ORE || block == Blocks.NETHER_GOLD_ORE
+            || block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE
+            || block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE
+            || block == Blocks.LAPIS_ORE || block == Blocks.DEEPSLATE_LAPIS_ORE
+            || block == Blocks.REDSTONE_ORE || block == Blocks.DEEPSLATE_REDSTONE_ORE
+            || block == Blocks.COPPER_ORE || block == Blocks.DEEPSLATE_COPPER_ORE
+            || block == Blocks.NETHER_QUARTZ_ORE || block == Blocks.ANCIENT_DEBRIS;
     }
 
     private void syncFieldsFromSettings() {
         throughWalls = throughWallsSetting.isEnabled();
         tracerLines = tracerLinesSetting.isEnabled();
+        coalOre = coalOreSetting.isEnabled();
+        iron = ironSetting.isEnabled();
+        gold = goldSetting.isEnabled();
         diamond = diamondSetting.isEnabled();
         emerald = emeraldSetting.isEnabled();
-        gold = goldSetting.isEnabled();
-        ancientDebris = ancientDebrisSetting.isEnabled();
-        redstone = redstoneSetting.isEnabled();
         lapis = lapisSetting.isEnabled();
-        iron = ironSetting.isEnabled();
+        redstone = redstoneSetting.isEnabled();
+        copperOre = copperOreSetting.isEnabled();
+        quartzAndDebris = quartzAndDebrisSetting.isEnabled();
+        chests = chestsSetting.isEnabled();
+        spawners = spawnersSetting.isEnabled();
+    }
+
+    private void syncFromFields() {
+        options.put("ThroughWalls", throughWalls);
+        options.put("TracerLines", tracerLines);
+        options.put("CoalOre", coalOre);
+        options.put("IronOre", iron);
+        options.put("GoldOre", gold);
+        options.put("DiamondOre", diamond);
+        options.put("EmeraldOre", emerald);
+        options.put("LapisOre", lapis);
+        options.put("RedstoneOre", redstone);
+        options.put("CopperOre", copperOre);
+        options.put("QuartzAndDebris", quartzAndDebris);
+        options.put("Chests", chests);
+        options.put("Spawners", spawners);
     }
 
     public Map<String, Boolean> getOptions() {
@@ -105,30 +149,22 @@ public class Xray extends Module {
         switch (key) {
             case "ThroughWalls" -> throughWallsSetting.toggleBool();
             case "TracerLines" -> tracerLinesSetting.toggleBool();
-            case "Diamond" -> diamondSetting.toggleBool();
-            case "Emerald" -> emeraldSetting.toggleBool();
-            case "Gold" -> goldSetting.toggleBool();
-            case "AncientDebris" -> ancientDebrisSetting.toggleBool();
-            case "Redstone" -> redstoneSetting.toggleBool();
-            case "Lapis" -> lapisSetting.toggleBool();
-            case "Iron" -> ironSetting.toggleBool();
+            case "CoalOre" -> coalOreSetting.toggleBool();
+            case "IronOre" -> ironSetting.toggleBool();
+            case "GoldOre" -> goldSetting.toggleBool();
+            case "DiamondOre" -> diamondSetting.toggleBool();
+            case "EmeraldOre" -> emeraldSetting.toggleBool();
+            case "LapisOre" -> lapisSetting.toggleBool();
+            case "RedstoneOre" -> redstoneSetting.toggleBool();
+            case "CopperOre" -> copperOreSetting.toggleBool();
+            case "QuartzAndDebris" -> quartzAndDebrisSetting.toggleBool();
+            case "Chests" -> chestsSetting.toggleBool();
+            case "Spawners" -> spawnersSetting.toggleBool();
             default -> { return; }
         }
         syncFieldsFromSettings();
         syncFromFields();
         scanRequested = true;
-    }
-
-    private void syncFromFields() {
-        options.put("ThroughWalls", throughWalls);
-        options.put("TracerLines", tracerLines);
-        options.put("Diamond", diamond);
-        options.put("Emerald", emerald);
-        options.put("Gold", gold);
-        options.put("AncientDebris", ancientDebris);
-        options.put("Redstone", redstone);
-        options.put("Lapis", lapis);
-        options.put("Iron", iron);
     }
 
     @Override
@@ -152,7 +188,6 @@ public class Xray extends Module {
     @Override
     public void onTick() {
         if (!isEnabled()) return;
-
         syncFieldsFromSettings();
         syncFromFields();
 
@@ -167,7 +202,6 @@ public class Xray extends Module {
         BlockPos current = mc.player.getBlockPos();
         long now = System.currentTimeMillis();
         boolean movedEnough = lastOrigin == null || current.getSquaredDistance(lastOrigin) >= 16.0;
-
         if (!scanActive && (scanRequested || movedEnough || now - lastScanMs >= SCAN_INTERVAL_MS)) {
             beginScan(mc, current, now);
         }
@@ -175,8 +209,7 @@ public class Xray extends Module {
     }
 
     private void beginScan(MinecraftClient mc, BlockPos origin, long now) {
-        scanOrigin = origin.toImmutable();
-        lastOrigin = scanOrigin;
+        lastOrigin = origin.toImmutable();
         minX = origin.getX() - RADIUS_XZ;
         maxX = origin.getX() + RADIUS_XZ;
         minY = Math.max(mc.world.getBottomY(), origin.getY() - RADIUS_Y);
@@ -206,9 +239,7 @@ public class Xray extends Module {
             Block block = mc.world.getBlockState(pos).getBlock();
             if (isTargetOre(block)) {
                 scanResults.add(pos.toImmutable());
-                if (scanResults.size() >= MAX_ORES) {
-                    scanActive = false;
-                }
+                if (scanResults.size() >= MAX_ORES) scanActive = false;
             }
             advanceCursor();
             checked++;
@@ -236,13 +267,15 @@ public class Xray extends Module {
 
     public boolean isTargetOre(Block block) {
         if (block == null) return false;
-        if (diamond && (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE || block == Blocks.DIAMOND_BLOCK)) return true;
-        if (emerald && (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE || block == Blocks.EMERALD_BLOCK)) return true;
-        if (gold && (block == Blocks.GOLD_ORE || block == Blocks.DEEPSLATE_GOLD_ORE || block == Blocks.NETHER_GOLD_ORE || block == Blocks.GOLD_BLOCK)) return true;
-        if (ancientDebris && block == Blocks.ANCIENT_DEBRIS) return true;
-        if (redstone && (block == Blocks.REDSTONE_ORE || block == Blocks.DEEPSLATE_REDSTONE_ORE || block == Blocks.REDSTONE_BLOCK)) return true;
-        if (lapis && (block == Blocks.LAPIS_ORE || block == Blocks.DEEPSLATE_LAPIS_ORE || block == Blocks.LAPIS_BLOCK)) return true;
-        if (iron && (block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE || block == Blocks.IRON_BLOCK)) return true;
+        if (coalOre && (block == Blocks.COAL_ORE || block == Blocks.DEEPSLATE_COAL_ORE)) return true;
+        if (iron && (block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE)) return true;
+        if (gold && (block == Blocks.GOLD_ORE || block == Blocks.DEEPSLATE_GOLD_ORE || block == Blocks.NETHER_GOLD_ORE)) return true;
+        if (diamond && (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE)) return true;
+        if (emerald && (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE)) return true;
+        if (lapis && (block == Blocks.LAPIS_ORE || block == Blocks.DEEPSLATE_LAPIS_ORE)) return true;
+        if (redstone && (block == Blocks.REDSTONE_ORE || block == Blocks.DEEPSLATE_REDSTONE_ORE)) return true;
+        if (copperOre && (block == Blocks.COPPER_ORE || block == Blocks.DEEPSLATE_COPPER_ORE)) return true;
+        if (quartzAndDebris && (block == Blocks.NETHER_QUARTZ_ORE || block == Blocks.ANCIENT_DEBRIS)) return true;
         return false;
     }
 

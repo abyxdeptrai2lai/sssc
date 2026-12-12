@@ -141,34 +141,36 @@ public class AbyssEspRenderer {
             }
         }
 
-        RenderSystem.lineWidth(1.8f);
-        BufferBuilder lines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        if (playerEspOn || crystalEspOn || tracersOn) {
+            RenderSystem.lineWidth(1.8f);
+            BufferBuilder lines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
-        for (Entity e : mc.world.getEntities()) {
-            if (e == null || e == mc.player || !e.isAlive()) continue;
+            for (Entity e : mc.world.getEntities()) {
+                if (e == null || e == mc.player || !e.isAlive()) continue;
 
-            if (playerEspOn && e instanceof PlayerEntity) {
-                Box b = e.getBoundingBox().expand(0.05);
-                addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                    (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                if (playerEspOn && e instanceof PlayerEntity) {
+                    Box b = e.getBoundingBox().expand(0.05);
+                    addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                        (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                }
+
+                if (crystalEspOn && e instanceof EndCrystalEntity) {
+                    Box b = e.getBoundingBox().expand(0.05);
+                    addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                        (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
+                }
+
+                if (tracersOn && (e instanceof PlayerEntity || e instanceof EndCrystalEntity || e instanceof HostileEntity)) {
+                    Vec3d targetCenter = e.getBoundingBox().getCenter();
+                    float r = (e instanceof PlayerEntity) ? 1.0f : ((e instanceof EndCrystalEntity) ? 0.85f : 1.0f);
+                    float g = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 0.30f : 0.75f);
+                    float bCol = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 1.0f : 0.20f);
+                    addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                        (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
+                }
             }
-
-            if (crystalEspOn && e instanceof EndCrystalEntity) {
-                Box b = e.getBoundingBox().expand(0.05);
-                addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                    (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
-            }
-
-            if (tracersOn && (e instanceof PlayerEntity || e instanceof EndCrystalEntity || e instanceof HostileEntity)) {
-                Vec3d targetCenter = e.getBoundingBox().getCenter();
-                float r = (e instanceof PlayerEntity) ? 1.0f : ((e instanceof EndCrystalEntity) ? 0.85f : 1.0f);
-                float g = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 0.30f : 0.75f);
-                float bCol = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 1.0f : 0.20f);
-                addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                    (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
-            }
+            try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
         }
-        try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
 
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();

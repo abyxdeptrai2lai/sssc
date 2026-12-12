@@ -1,7 +1,6 @@
 package abyss.client.mixin;
 
 import abyss.client.render.AbyssEspRenderer;
-import abyss.client.util.AbyssRuntimeHooks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
@@ -17,7 +16,6 @@ public class XrayWorldRenderMixin {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc != null && mc.player != null && mc.world != null) {
             float delta = tickCounter != null ? tickCounter.getTickDelta(false) : 1.0f;
-            AbyssRuntimeHooks.onRenderWorld(delta);
             AbyssEspRenderer.renderAll(mc, delta);
         }
     }

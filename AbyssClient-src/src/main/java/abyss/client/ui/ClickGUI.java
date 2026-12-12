@@ -25,6 +25,7 @@ public class ClickGUI extends Screen {
     private static final int FRAME = 0xF015161C;
     private static final int HEADER = 0xFF17181E;
     private static final int BAR = 0xFF1A1B22;
+    private static final int PANEL = 0xFF181A22;
     private static final int CARD = 0xFF1E2027;
     private static final int CARD_HOVER = 0xFF252731;
     private static final int BORDER = 0xFF252731;
@@ -141,8 +142,7 @@ public class ClickGUI extends Screen {
                 || (original == Category.MISC && !PLAYER_MODULES.contains(name) && !RENDER_MODULES.contains(name));
             case PLAYERS -> PLAYER_MODULES.contains(name)
                 || (original == Category.SURVIVAL && !MOVEMENT_MODULES.contains(name))
-                || (original == Category.ESP && PLAYER_MODULES.contains(name))
-                || (original == Category.MISC && !RENDER_MODULES.contains(name));
+                || (original == Category.ESP && PLAYER_MODULES.contains(name));
             case EXPLOITS -> original == Category.EXPLOIT;
         };
     }
@@ -203,7 +203,7 @@ public class ClickGUI extends Screen {
 
         c.fill(searchX, searchY, searchX + searchW, searchY + 28, 0xFF111218);
         drawBorder(c, searchX, searchY, searchW, 28, searchFocused ? ACCENT : BORDER);
-        String searchText = search.isEmpty() ? "⌕  Search modules" : "⌕  " + search;
+        String searchText = search.isEmpty() ? "Search modules" : "Search: " + search;
         c.drawTextWithShadow(textRenderer, searchText, searchX + 10, searchY + 10, search.isEmpty() ? MUTED : TEXT);
 
         int topX = panelX + 20;
