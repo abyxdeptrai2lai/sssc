@@ -2,6 +2,7 @@ package abyss.client.module.pack;
 
 import abyss.client.Category;
 import abyss.client.module.Module;
+import abyss.client.ui.Setting;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -13,6 +14,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
 
 public class Xray extends Module {
+    private static volatile Xray INSTANCE;
     private static final int RADIUS_XZ = 14;
     private static final int RADIUS_Y = 10;
     private static final int MAX_ORES = 450;
@@ -32,10 +34,48 @@ public class Xray extends Module {
     private final List<BlockPos> foundOres = new ArrayList<>();
     private long lastScanMs = 0L;
     private BlockPos lastOrigin = null;
+    private final Setting throughWallsSetting = addAndReturn(Setting.bool("ThroughWalls", true));
+    private final Setting tracerLinesSetting = addAndReturn(Setting.bool("TracerLines", true));
+    private final Setting diamondSetting = addAndReturn(Setting.bool("Diamond", true));
+    private final Setting emeraldSetting = addAndReturn(Setting.bool("Emerald", true));
+    private final Setting goldSetting = addAndReturn(Setting.bool("Gold", true));
+    private final Setting ancientDebrisSetting = addAndReturn(Setting.bool("AncientDebris", true));
+    private final Setting redstoneSetting = addAndReturn(Setting.bool("Redstone", true));
+    private final Setting lapisSetting = addAndReturn(Setting.bool("Lapis", true));
+    private final Setting ironSetting = addAndReturn(Setting.bool("Iron", true));
 
     public Xray() {
         super("Xray", "World-anchored ore ESP with per-ore toggles and tracer beam", Category.ESP);
+        INSTANCE = this;
         syncFromFields();
+    }
+
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
+    }
+
+    private void syncFieldsFromSettings() {
+        throughWalls = throughWallsSetting.isEnabled();
+        tracerLines = tracerLinesSetting.isEnabled();
+        diamond = diamondSetting.isEnabled();
+        emerald = emeraldSetting.isEnabled();
+        gold = goldSetting.isEnabled();
+        ancientDebris = ancientDebrisSetting.isEnabled();
+        redstone = redstoneSetting.isEnabled();
+        lapis = lapisSetting.isEnabled();
+        iron = ironSetting.isEnabled();
+    }
+
+    public static boolean shouldHide(net.minecraft.block.BlockState state) {
+        Xray x = INSTANCE;
+        if (x == null || !x.isEnabled() || state == null || state.isAir() || !x.throughWalls) return false;
+        Block block = state.getBlock();
+        if (x.isTargetOre(block) || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.SPAWNER) return false;
+        return block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.DIRT || block == Blocks.GRAVEL
+            || block == Blocks.NETHERRACK || block == Blocks.END_STONE || block == Blocks.SAND || block == Blocks.RED_SAND
+            || block == Blocks.GRASS_BLOCK || block == Blocks.COBBLESTONE || block == Blocks.TUFF || block == Blocks.ANDESITE
+            || block == Blocks.DIORITE || block == Blocks.GRANITE;
     }
 
     public Map<String, Boolean> getOptions() {
@@ -91,6 +131,8 @@ public class Xray extends Module {
     @Override
     public void onTick() {
         if (!isEnabled()) return;
+        syncFieldsFromSettings();
+        syncFromFields();
         rescanIfNeeded(false);
     }
 
