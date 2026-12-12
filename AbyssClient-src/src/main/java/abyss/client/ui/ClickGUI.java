@@ -210,6 +210,11 @@ public class ClickGUI extends Screen {
         drawBorder(c, searchX, searchY, searchW, 24, searchFocused ? ACCENT : BORDER);
         String searchText = search.isEmpty() ? "Search modules" : "Search: " + search;
         c.drawTextWithShadow(textRenderer, searchText, searchX + 9, searchY + 8, search.isEmpty() ? MUTED : TEXT);
+        if (binding != null) {
+            c.drawTextWithShadow(textRenderer,
+                "Press key for " + binding.getName() + "  |  ESC cancel  |  DEL clear",
+                panelX + 22, panelY + 33, 0xFFFFD479);
+        }
 
         int topX = panelX + 20;
         int topY = panelY + 48;
@@ -248,7 +253,7 @@ public class ClickGUI extends Screen {
             boolean enabled = module.isEnabled();
 
             c.fill(x, y, x + cardW, y + cardH, hover ? CARD_HOVER : CARD);
-            drawBorder(c, x, y, cardW, cardH, selected == module ? ACCENT : BORDER);
+            drawBorder(c, x, y, cardW, cardH, binding == module ? 0xFFFFD479 : (selected == module ? ACCENT : BORDER));
             c.drawTextWithShadow(textRenderer, "?", x + 16, y + 16, MUTED);
 
             int toggleX = x + cardW - 66;
@@ -259,8 +264,8 @@ public class ClickGUI extends Screen {
             c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 20, y + 11, MUTED);
 
             c.drawTextWithShadow(textRenderer, module.getName(), x + 14, y + cardH - 27, enabled ? TEXT : MUTED);
-            String key = module.getKey() >= 0
-                ? InputUtil.fromKeyCode(module.getKey(), 0).getLocalizedText().getString() : "";
+            String key = module.getKey() > 0
+                ? InputUtil.fromKeyCode(module.getKey(), 0).getLocalizedText().getString() : "NONE";
             if (!key.isEmpty()) c.drawTextWithShadow(textRenderer, key, x + 14, y + cardH - 13, MUTED);
             c.drawTextWithShadow(textRenderer, "☆", x + cardW - 24, y + cardH - 27, MUTED);
         }
@@ -396,8 +401,13 @@ public class ClickGUI extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (binding != null) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) binding = null;
-            else {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                binding = null;
+            } else if (keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+                binding.setKey(-1);
+                binding = null;
+                ClientConfig.save();
+            } else if (keyCode != GLFW.GLFW_KEY_UNKNOWN) {
                 binding.setKey(keyCode);
                 binding = null;
                 ClientConfig.save();
