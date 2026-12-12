@@ -90,8 +90,8 @@ public class ClickGUI extends Screen {
     @Override
     public void render(DrawContext c, int mouseX, int mouseY, float delta) {
         c.fill(0, 0, width, height, BG);
-        int outerW = Math.min(920, width - 28);
-        int outerH = Math.min(540, height - 28);
+        int outerW = Math.min(1180, width - 28);
+        int outerH = Math.min(650, height - 28);
         int ox = (width - outerW) / 2;
         int oy = (height - outerH) / 2;
         c.fill(ox, oy, ox + outerW, oy + outerH, PANEL);
