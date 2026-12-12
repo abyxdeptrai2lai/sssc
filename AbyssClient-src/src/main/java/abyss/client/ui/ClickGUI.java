@@ -153,30 +153,30 @@ public class ClickGUI extends Screen {
     }
 
     private void layout() {
-        panelW = Math.min(width - 28, Math.max(720, (int)(width * 0.82)));
-        panelH = Math.min(height - 28, Math.max(500, (int)(height * 0.84)));
+        panelW = Math.min(width - 32, Math.min(1240, Math.max(720, (int)(width * 0.80))));
+        panelH = Math.min(height - 32, Math.min(740, Math.max(400, (int)(height * 0.72))));
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
 
-        searchW = 238;
+        searchW = 205;
         searchX = panelX + panelW - searchW - 22;
-        searchY = panelY + 13;
+        searchY = panelY + 9;
 
-        groupY = panelY + 104;
+        groupY = panelY + 86;
         gridX = panelX + 18;
-        gridY = panelY + 148;
-        gridBottom = panelY + panelH - 18;
+        gridY = panelY + 126;
+        gridBottom = panelY + panelH - 14;
 
         settingsW = selected == null ? 0 : Math.min(350, panelW / 3);
         settingsX = selected == null ? panelX + panelW - 18 : panelX + panelW - settingsW - 18;
         gridW = settingsX - gridX - (selected == null ? 0 : 14);
 
-        columns = gridW >= 900 ? 4 : gridW >= 650 ? 3 : 2;
-        int gap = 12;
+        columns = gridW >= 880 ? 4 : gridW >= 600 ? 3 : 2;
+        int gap = 10;
         cardW = (gridW - 24 - gap * (columns - 1)) / columns;
-        cardH = Math.min(210, Math.max(168, (panelH - 190) / 2));
-        rowsVisible = Math.max(1, (gridBottom - (gridY + 38) + gap) / (cardH + gap));
-        settingsListY = gridY + 66;
+        cardH = Math.min(136, Math.max(112, (panelH - 178) / 3));
+        rowsVisible = Math.max(1, (gridBottom - (gridY + 34) + gap) / (cardH + gap));
+        settingsListY = gridY + 61;
     }
 
     private void drawBorder(DrawContext c, int x, int y, int w, int h, int color) {
@@ -187,10 +187,10 @@ public class ClickGUI extends Screen {
     }
 
     private void drawTab(DrawContext c, String label, int x, int y, boolean active) {
-        int w = textRenderer.getWidth(label) + 28;
-        c.fill(x, y, x + w, y + 34, active ? 0xFF202129 : BAR);
-        if (active) c.fill(x, y + 31, x + w, y + 34, ACCENT);
-        c.drawTextWithShadow(textRenderer, label, x + 14, y + 12, active ? TEXT : MUTED);
+        int w = textRenderer.getWidth(label) + 24;
+        c.fill(x, y, x + w, y + 30, active ? 0xFF202129 : BAR);
+        if (active) c.fill(x, y + 27, x + w, y + 30, ACCENT);
+        c.drawTextWithShadow(textRenderer, label, x + 12, y + 10, active ? TEXT : MUTED);
     }
 
     @Override
@@ -202,22 +202,22 @@ public class ClickGUI extends Screen {
         c.fill(panelX, panelY, panelX + panelW, panelY + panelH, FRAME);
         drawBorder(c, panelX, panelY, panelW, panelH, BORDER);
 
-        c.fill(panelX, panelY, panelX + panelW, panelY + 52, HEADER);
-        c.drawTextWithShadow(textRenderer, "ABYSS", panelX + 22, panelY + 17, TEXT);
-        c.drawTextWithShadow(textRenderer, "CLIENT", panelX + 112, panelY + 18, MUTED);
+        c.fill(panelX, panelY, panelX + panelW, panelY + 44, HEADER);
+        c.drawTextWithShadow(textRenderer, "ABYSS", panelX + 20, panelY + 14, TEXT);
+        c.drawTextWithShadow(textRenderer, "CLIENT", panelX + 108, panelY + 15, MUTED);
 
-        c.fill(searchX, searchY, searchX + searchW, searchY + 28, 0xFF111218);
-        drawBorder(c, searchX, searchY, searchW, 28, searchFocused ? ACCENT : BORDER);
+        c.fill(searchX, searchY, searchX + searchW, searchY + 24, 0xFF111218);
+        drawBorder(c, searchX, searchY, searchW, 24, searchFocused ? ACCENT : BORDER);
         String searchText = search.isEmpty() ? "Search modules" : "Search: " + search;
-        c.drawTextWithShadow(textRenderer, searchText, searchX + 10, searchY + 10, search.isEmpty() ? MUTED : TEXT);
+        c.drawTextWithShadow(textRenderer, searchText, searchX + 9, searchY + 8, search.isEmpty() ? MUTED : TEXT);
 
         int topX = panelX + 20;
-        int topY = panelY + 62;
+        int topY = panelY + 48;
         String[] topTabs = {"Modules", "Config", "Friends", "HUD"};
         for (String tab : topTabs) {
             int tabWidth = textRenderer.getWidth(tab) + 28;
             drawTab(c, tab, topX, topY, tab.equals("Modules"));
-            topX += tabWidth + 7;
+            topX += textRenderer.getWidth(tab) + 31;
         }
 
         int catX = panelX + 20;
@@ -225,7 +225,7 @@ public class ClickGUI extends Screen {
         for (Group item : Group.values()) {
             int tabWidth = textRenderer.getWidth(item.label) + 28;
             drawTab(c, item.label, catX, groupY, item == group);
-            catX += tabWidth + 7;
+            catX += textRenderer.getWidth(item.label) + 31;
         }
 
         if (listDirty) rebuildVisible();
@@ -233,8 +233,8 @@ public class ClickGUI extends Screen {
         c.drawTextWithShadow(textRenderer, group.label.toUpperCase(Locale.ROOT), gridX + 14, gridY + 12, TEXT);
         c.drawTextWithShadow(textRenderer, visible.size() + " modules", gridX + gridW - 92, gridY + 12, MUTED);
 
-        int listY = gridY + 38;
-        int gap = 12;
+        int listY = gridY + 34;
+        int gap = 10;
         int maxScroll = Math.max(0, (int)Math.ceil(visible.size() / (double)columns) - rowsVisible);
         moduleScroll = Math.max(0, Math.min(moduleScroll, maxScroll));
 
@@ -251,18 +251,18 @@ public class ClickGUI extends Screen {
             drawBorder(c, x, y, cardW, cardH, selected == module ? ACCENT : BORDER);
             c.drawTextWithShadow(textRenderer, "?", x + 16, y + 16, MUTED);
 
-            int toggleX = x + cardW - 74;
-            int toggleY = y + 14;
-            c.fill(toggleX, toggleY, toggleX + 40, toggleY + 20, enabled ? ACCENT : OFF);
-            c.fill(enabled ? toggleX + 22 : toggleX + 2, toggleY + 2,
-                   enabled ? toggleX + 38 : toggleX + 18, toggleY + 18, 0xFFF7F7FA);
-            c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 22, y + 16, MUTED);
+            int toggleX = x + cardW - 66;
+            int toggleY = y + 10;
+            c.fill(toggleX, toggleY, toggleX + 34, toggleY + 16, enabled ? ACCENT : OFF);
+            c.fill(enabled ? toggleX + 19 : toggleX + 2, toggleY + 2,
+                   enabled ? toggleX + 32 : toggleX + 15, toggleY + 14, 0xFFF7F7FA);
+            c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 20, y + 11, MUTED);
 
-            c.drawTextWithShadow(textRenderer, module.getName(), x + 18, y + cardH - 34, enabled ? TEXT : MUTED);
+            c.drawTextWithShadow(textRenderer, module.getName(), x + 14, y + cardH - 27, enabled ? TEXT : MUTED);
             String key = module.getKey() >= 0
                 ? InputUtil.fromKeyCode(module.getKey(), 0).getLocalizedText().getString() : "";
-            if (!key.isEmpty()) c.drawTextWithShadow(textRenderer, key, x + 18, y + cardH - 17, MUTED);
-            c.drawTextWithShadow(textRenderer, "☆", x + cardW - 26, y + cardH - 34, MUTED);
+            if (!key.isEmpty()) c.drawTextWithShadow(textRenderer, key, x + 14, y + cardH - 13, MUTED);
+            c.drawTextWithShadow(textRenderer, "☆", x + cardW - 24, y + cardH - 27, MUTED);
         }
 
         if (selected != null) renderSettings(c, mouseX, mouseY);
@@ -282,8 +282,8 @@ public class ClickGUI extends Screen {
         }
 
         List<Setting> settings = selected.getSettings();
-        int rowHeight = 31;
-        int availableRows = Math.max(1, (gridBottom - settingsListY - 54) / rowHeight);
+        int rowHeight = 27;
+        int availableRows = Math.max(1, (gridBottom - settingsListY - 48) / rowHeight);
         int maxScroll = Math.max(0, settings.size() - availableRows);
         settingsScroll = Math.max(0, Math.min(settingsScroll, maxScroll));
 
@@ -291,14 +291,14 @@ public class ClickGUI extends Screen {
             Setting setting = settings.get(i);
             int row = i - settingsScroll;
             int y = settingsListY + row * rowHeight;
-            c.fill(settingsX + 10, y, settingsX + settingsW - 10, y + 26, CARD);
+            c.fill(settingsX + 10, y, settingsX + settingsW - 10, y + 23, CARD);
             String label = ViSettingTranslator.translate(setting.getName());
-            c.drawTextWithShadow(textRenderer, label, settingsX + 18, y + 9, TEXT);
+            c.drawTextWithShadow(textRenderer, label, settingsX + 16, y + 7, TEXT);
 
             String value = editing == setting ? numberBuffer + "_" : setting.formatValue();
             int valueWidth = textRenderer.getWidth(value);
             c.drawTextWithShadow(textRenderer, value,
-                settingsX + settingsW - valueWidth - 18, y + 9,
+                settingsX + settingsW - valueWidth - 16, y + 7,
                 editing == setting ? 0xFFFFD479 : (setting.getType() == Setting.Type.BOOLEAN && setting.isEnabled() ? ACCENT : MUTED));
         }
 
@@ -311,8 +311,8 @@ public class ClickGUI extends Screen {
     }
 
     private Module moduleAt(double mouseX, double mouseY) {
-        int listY = gridY + 38;
-        int gap = 12;
+        int listY = gridY + 34;
+        int gap = 10;
         for (int i = moduleScroll * columns;
              i < visible.size() && i < (moduleScroll + rowsVisible) * columns; i++) {
             int local = i - moduleScroll * columns;
@@ -332,10 +332,10 @@ public class ClickGUI extends Screen {
         }
         searchFocused = false;
 
-        if (mouseY >= groupY && mouseY <= groupY + 34) {
+        if (mouseY >= groupY && mouseY <= groupY + 30) {
             int x = panelX + 20;
             for (Group item : Group.values()) {
-                int w = textRenderer.getWidth(item.label) + 28;
+                int w = textRenderer.getWidth(item.label) + 24;
                 if (mouseX >= x && mouseX <= x + w) {
                     group = item;
                     selected = null;
@@ -348,8 +348,8 @@ public class ClickGUI extends Screen {
         }
 
         if (selected != null && mouseX >= settingsX && mouseX <= settingsX + settingsW
-                && mouseY >= settingsListY && mouseY < gridBottom - 48) {
-            int index = settingsScroll + (int)((mouseY - settingsListY) / 31);
+                && mouseY >= settingsListY && mouseY < gridBottom - 42) {
+            int index = settingsScroll + (int)((mouseY - settingsListY) / 27);
             List<Setting> settings = selected.getSettings();
             if (index >= 0 && index < settings.size()) {
                 Setting setting = settings.get(index);
@@ -369,7 +369,7 @@ public class ClickGUI extends Screen {
             }
         }
 
-        if (mouseY >= gridY + 38 && mouseY < gridBottom && mouseX >= gridX && mouseX <= gridX + gridW) {
+        if (mouseY >= gridY + 34 && mouseY < gridBottom && mouseX >= gridX && mouseX <= gridX + gridW) {
             Module module = moduleAt(mouseX, mouseY);
             if (module != null) {
                 if (button == 0) {
@@ -460,7 +460,7 @@ public class ClickGUI extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         layout();
         if (selected != null && mouseX >= settingsX && mouseX <= settingsX + settingsW) {
-            int rows = Math.max(1, (gridBottom - settingsListY - 54) / 31);
+            int rows = Math.max(1, (gridBottom - settingsListY - 48) / 27);
             int max = Math.max(0, selected.getSettings().size() - rows);
             settingsScroll = Math.max(0, Math.min(max, settingsScroll + (vertical < 0 ? 1 : -1)));
             return true;
