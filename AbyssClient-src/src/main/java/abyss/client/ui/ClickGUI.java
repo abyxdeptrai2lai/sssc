@@ -208,8 +208,8 @@ public class ClickGUI extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        int outerW = Math.min(920, width - 28);
-        int outerH = Math.min(540, height - 28);
+        int outerW = Math.min(1180, width - 28);
+        int outerH = Math.min(650, height - 28);
         int ox = (width - outerW) / 2;
         int oy = (height - outerH) / 2;
         int tabX = ox + 16;
