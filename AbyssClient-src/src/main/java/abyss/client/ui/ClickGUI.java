@@ -153,8 +153,8 @@ public class ClickGUI extends Screen {
     }
 
     private void layout() {
-        panelW = Math.min(width - 24, Math.min(960, Math.max(540, (int)(width * 0.66))));
-        panelH = Math.min(height - 24, Math.min(620, Math.max(320, (int)(height * 0.64))));
+        panelW = Math.min(width - 24, Math.min(760, Math.max(480, (int)(width * 0.54))));
+        panelH = Math.min(height - 24, Math.min(500, Math.max(300, (int)(height * 0.56))));
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
 
@@ -420,7 +420,7 @@ public class ClickGUI extends Screen {
         if (editing != null) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 try {
-                    if (!numberBuffer.isBlank() && !numberBuffer.equals("-")) editing.setValue(Integer.parseInt(numberBuffer));
+                    if (!numberBuffer.isBlank() && !numberBuffer.equals("-") && !numberBuffer.equals(".") && !numberBuffer.equals(",")) editing.setValue((int)Math.round(Double.parseDouble(numberBuffer.replace(',', '.'))));
                 } catch (NumberFormatException ignored) { }
                 editing = null;
                 ClientConfig.save();
@@ -456,7 +456,8 @@ public class ClickGUI extends Screen {
     @Override
     public boolean charTyped(char chr, int modifiers) {
         if (editing != null) {
-            if (Character.isDigit(chr) && numberBuffer.length() < 9) numberBuffer += chr;
+            if (Character.isDigit(chr) && numberBuffer.length() < 12) numberBuffer += chr;
+            else if ((chr == '.' || chr == ',') && !numberBuffer.contains(".") && !numberBuffer.contains(",")) numberBuffer += chr;
             else if (chr == '-' && numberBuffer.isEmpty()) numberBuffer = "-";
             return true;
         }
