@@ -3,372 +3,292 @@ package abyss.client.ui;
 import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
-import abyss.client.modules.impl.Xray;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import abyss.client.util.ClientConfig;
+import abyss.client.util.ViSettingTranslator;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 public class ClickGUI extends Screen {
-    // Tong mau hong canh sen (lotus pink)
-    private static final int BG_PANEL = 0xE626111D;
-    private static final int BG_HEADER = 0xFF9E1B5B;
-    private static final int BORDER_LOTUS = 0xFFE03C8A;
-    private static final int ROW_OFF = 0xB8331627;
-    private static final int ROW_ON = 0xE0C92A76;
-    private static final int ROW_HOVER = 0xF0E84A96;
-    private static final int TEXT_ACTIVE = 0xFFFFFFFF;
-    private static final int TEXT_ON = 0xFFFFE6F2;
-    private static final int TEXT_OFF = 0xFFF2C6DC;
-    private static final int TEXT_MUTED = 0xFFD994B6;
+    private static final int BG = 0xE9101118;
+    private static final int PANEL = 0xF0181B25;
+    private static final int PANEL_ALT = 0xFF202431;
+    private static final int ACCENT = 0xFFB64CFF;
+    private static final int ACCENT_DARK = 0xFF7134A6;
+    private static final int TEXT = 0xFFF2F0F7;
+    private static final int MUTED = 0xFF9695A5;
+    private static final int ON = 0xFF342344;
+    private static final int HOVER = 0xFF292D3B;
 
-    private static final String[] KNOWN_MODULE_CLASSES = new String[]{
-        "abyss.client.module.pack.AimAssist", "abyss.client.module.pack.AirPlace", "abyss.client.module.pack.AnchorAura", "abyss.client.module.pack.AntiAFK", "abyss.client.module.pack.AntiBlindness", "abyss.client.module.pack.AntiBot", "abyss.client.module.pack.AntiHunger", "abyss.client.module.pack.AntiKick", "abyss.client.module.pack.AntiKnockback", "abyss.client.module.pack.AntiVoid", "abyss.client.module.pack.ArmorHUD", "abyss.client.module.pack.ArrayListHUD", "abyss.client.module.pack.AutoAxe", "abyss.client.module.pack.AutoBow", "abyss.client.module.pack.AutoBuff", "abyss.client.module.pack.AutoClicker", "abyss.client.module.pack.AutoCrystal", "abyss.client.module.pack.AutoEXP", "abyss.client.module.pack.AutoEat", "abyss.client.module.pack.AutoGG", "abyss.client.module.pack.AutoHotbarRefill", "abyss.client.module.pack.AutoLog", "abyss.client.module.pack.AutoMine", "abyss.client.module.pack.AutoReconnect", "abyss.client.module.pack.AutoReplenish", "abyss.client.module.pack.AutoRespawn", "abyss.client.module.pack.AutoShield", "abyss.client.module.pack.AutoSprint", "abyss.client.module.pack.AutoStart", "abyss.client.module.pack.AutoSword", "abyss.client.module.pack.AutoTool", "abyss.client.module.pack.AutoTotem", "abyss.client.module.pack.AutoTrap", "abyss.client.module.pack.AutoWalk", "abyss.client.module.pack.BaseFinder", "abyss.client.module.pack.BedESP", "abyss.client.module.pack.BetterChat", "abyss.client.module.pack.Blink", "abyss.client.module.pack.BlockESP", "abyss.client.module.pack.BoatFly", "abyss.client.module.pack.BowSpam", "abyss.client.module.pack.Burrow", "abyss.client.module.pack.CameraClip", "abyss.client.module.pack.ChatCoords", "abyss.client.module.pack.ChestESP", "abyss.client.module.pack.ChestStealer", "abyss.client.module.pack.CriticalHits", "abyss.client.module.pack.CrystalAura", "abyss.client.module.pack.CrystalESP", "abyss.client.module.pack.DupeCheck", "abyss.client.module.pack.ElytraFly", "abyss.client.module.pack.FPSBoost", "abyss.client.module.pack.FastBow", "abyss.client.module.pack.FastBreak", "abyss.client.module.pack.FastPlace", "abyss.client.module.pack.Flight", "abyss.client.module.pack.Freecam", "abyss.client.module.pack.Fullbright", "abyss.client.module.pack.GhostHand", "abyss.client.module.pack.HealthTags", "abyss.client.module.pack.HitboxExpand", "abyss.client.module.pack.HoleESP", "abyss.client.module.pack.HoleFiller", "abyss.client.module.pack.InventoryCleaner", "abyss.client.module.pack.ItemESP", "abyss.client.module.pack.Jesus", "abyss.client.module.pack.KeyPearl", "abyss.client.module.pack.KillAura", "abyss.client.module.pack.LowFire", "abyss.client.module.pack.MiddleClickFriend", "abyss.client.module.pack.MobESP", "abyss.client.module.pack.Nametags", "abyss.client.module.pack.NoCrystalAnim", "abyss.client.module.pack.NoFall", "abyss.client.module.pack.NoOverlay", "abyss.client.module.pack.NoSlow", "abyss.client.module.pack.NoSwing", "abyss.client.module.pack.NoWeather", "abyss.client.module.pack.OffhandGap", "abyss.client.module.pack.PacketBypass", "abyss.client.module.pack.Parkour", "abyss.client.module.pack.PlayerESP", "abyss.client.module.pack.PortalGodMode", "abyss.client.module.pack.Reach", "abyss.client.module.pack.SafeWalk", "abyss.client.module.pack.Scaffold", "abyss.client.module.pack.SeedCracker", "abyss.client.module.pack.SelfTrap", "abyss.client.module.pack.ShulkerESP", "abyss.client.module.pack.SoundFilter", "abyss.client.module.pack.Spammer", "abyss.client.module.pack.SpawnerESP", "abyss.client.module.pack.Speed", "abyss.client.module.pack.Surround", "abyss.client.module.pack.TPSMeter", "abyss.client.module.pack.TargetHUD", "abyss.client.module.pack.TimeChanger", "abyss.client.module.pack.Timer", "abyss.client.module.pack.TotemPopCount", "abyss.client.module.pack.Tracers", "abyss.client.module.pack.TriggerBot", "abyss.client.module.pack.Velocity", "abyss.client.module.pack.Waypoints", "abyss.client.module.pack.Xray", "abyss.client.module.pack.Zoom", "abyss.client.modules.impl.AirPlace", "abyss.client.modules.impl.ArmorHUD", "abyss.client.modules.impl.AutoBuff", "abyss.client.modules.impl.AutoEXP", "abyss.client.modules.impl.AutoEat", "abyss.client.modules.impl.AutoHotbarRefill", "abyss.client.modules.impl.AutoLog", "abyss.client.modules.impl.AutoMine", "abyss.client.modules.impl.AutoRespawn", "abyss.client.modules.impl.AutoStart", "abyss.client.modules.impl.AutoTool", "abyss.client.modules.impl.AutoWalk", "abyss.client.modules.impl.BedESP", "abyss.client.modules.impl.BlockESP", "abyss.client.modules.impl.BoatFly", "abyss.client.modules.impl.CameraClip", "abyss.client.modules.impl.ChestESP", "abyss.client.modules.impl.ChestStealer", "abyss.client.modules.impl.CrystalESP", "abyss.client.modules.impl.ESP", "abyss.client.modules.impl.ElytraFly", "abyss.client.modules.impl.FastBreak", "abyss.client.modules.impl.FastPlace", "abyss.client.modules.impl.Freecam", "abyss.client.modules.impl.Fullbright", "abyss.client.modules.impl.HealthTags", "abyss.client.modules.impl.HoleESP", "abyss.client.modules.impl.ItemESP", "abyss.client.modules.impl.Jesus", "abyss.client.modules.impl.KeyPearl", "abyss.client.modules.impl.MobESP", "abyss.client.modules.impl.Nametags", "abyss.client.modules.impl.NoFall", "abyss.client.modules.impl.NoOverlay", "abyss.client.modules.impl.NoWeather", "abyss.client.modules.impl.Parkour", "abyss.client.modules.impl.PingSpoof", "abyss.client.modules.impl.PlayerESP", "abyss.client.modules.impl.SafeWalk", "abyss.client.modules.impl.Scaffold", "abyss.client.modules.impl.ShulkerESP", "abyss.client.modules.impl.SpawnerESP", "abyss.client.modules.impl.Speed", "abyss.client.modules.impl.TargetHUD", "abyss.client.modules.impl.TimeChanger", "abyss.client.modules.impl.Timer", "abyss.client.modules.impl.Tracers", "abyss.client.modules.impl.Velocity", "abyss.client.modules.impl.Xray", "abyss.client.modules.impl.Zoom"
-    };
+    private final Map<Category, Integer> scroll = new EnumMap<>(Category.class);
+    private Category activeCategory = Category.PVP;
+    private Module selected;
+    private Module hovered;
+    private String search = "";
+    private boolean listeningForKey;
+    private int contentX, contentY, contentW, contentH, settingsX;
+    private static long lastOpenedMs;
 
-    private static volatile long lastOpenedMs = 0L;
-    private static final Map<String, Integer> CUSTOM_KEYBINDS = new ConcurrentHashMap<>();
-    private static final Map<String, Module> FALLBACK_INSTANCES = new LinkedHashMap<>();
-
-    private final Map<Category, Integer> categoryScroll = new EnumMap<>(Category.class);
-    private Module selectedModule = null;
-    private Module hoveredModule = null;
-
-    public static void markOpenedNow() {
-        lastOpenedMs = System.currentTimeMillis();
+    public ClickGUI() {
+        super(Text.literal("Abyss Client"));
     }
 
-    public static long getLastOpenedMs() {
-        return lastOpenedMs;
-    }
+    public static void markOpenedNow() { lastOpenedMs = System.currentTimeMillis(); }
+    public static long getLastOpenedMs() { return lastOpenedMs; }
 
     public static void setKeybindFor(String moduleName, int keyCode) {
-        if (moduleName != null) {
-            CUSTOM_KEYBINDS.put(moduleName, keyCode);
+        Module m = findModule(moduleName);
+        if (m != null) {
+            m.setKey(keyCode);
+            ClientConfig.save();
         }
     }
 
     public static int getKeybindFor(String moduleName) {
-        if (moduleName == null) return -1;
-        Integer custom = CUSTOM_KEYBINDS.get(moduleName);
-        if (custom != null) return custom;
-        for (Module mod : collectAllModules()) {
-            if (moduleName.equalsIgnoreCase(mod.getName())) {
-                for (String mName : new String[]{"getKey", "getKeyCode", "getBind"}) {
-                    try {
-                        Object v = mod.getClass().getMethod(mName).invoke(mod);
-                        if (v instanceof Integer k) return k;
-                    } catch (Exception ignored) {}
-                }
-                for (String fName : new String[]{"key", "keyCode", "bind"}) {
-                    try {
-                        Object v = mod.getClass().getField(fName).get(mod);
-                        if (v instanceof Integer k) return k;
-                    } catch (Exception ignored) {}
-                }
-            }
-        }
-        return -1;
+        Module m = findModule(moduleName);
+        return m == null ? -1 : m.getKey();
     }
 
-    public ClickGUI() {
-        super(Text.literal("AbyssClient ClickGUI"));
-        collectAllModules();
+    private static Module findModule(String name) {
+        if (name == null) return null;
+        for (Module m : ModuleManager.getInstance().getModules()) {
+            if (m.getName().equalsIgnoreCase(name)) return m;
+        }
+        return null;
     }
+
+    private List<Module> filteredModules() {
+        List<Module> result = new ArrayList<>();
+        String q = search.toLowerCase(Locale.ROOT);
+        for (Module m : ModuleManager.getInstance().getModules()) {
+            if (m.getCategory() != activeCategory) continue;
+            if (!q.isEmpty() && !m.getName().toLowerCase(Locale.ROOT).contains(q)
+                    && !m.getViName().toLowerCase(Locale.ROOT).contains(q)) continue;
+            result.add(m);
+        }
+        return result;
+    }
+
+    private void border(DrawContext c, int x, int y, int w, int h, int color) {
+        c.fill(x, y, x + w, y + 1, color);
+        c.fill(x, y + h - 1, x + w, y + h, color);
+        c.fill(x, y, x + 1, y + h, color);
+        c.fill(x + w - 1, y, x + w, y + h, color);
+    }
+
+    @Override public boolean shouldPause() { return false; }
+    @Override public void renderBackground(DrawContext c, int mouseX, int mouseY, float delta) { }
 
     @Override
-    public boolean shouldPause() {
-        return false;
-    }
+    public void render(DrawContext c, int mouseX, int mouseY, float delta) {
+        c.fill(0, 0, width, height, BG);
+        int outerW = Math.min(920, width - 28);
+        int outerH = Math.min(540, height - 28);
+        int ox = (width - outerW) / 2;
+        int oy = (height - outerH) / 2;
+        c.fill(ox, oy, ox + outerW, oy + outerH, PANEL);
+        border(c, ox, oy, outerW, outerH, 0xFF343746);
 
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Xoa lop mo (blur) va lop lam toi nen game
-    }
+        c.fill(ox, oy, ox + outerW, oy + 42, PANEL_ALT);
+        c.drawTextWithShadow(textRenderer, "ABYSS", ox + 16, oy + 9, ACCENT);
+        c.drawTextWithShadow(textRenderer, "CLIENT  /  1.21.1", ox + 72, oy + 10, MUTED);
 
-    private static void addUniqueModule(Map<String, Module> map, Module m) {
-        if (m == null) return;
-        String key = (m.getName() != null && !m.getName().isEmpty())
-            ? m.getName().toLowerCase()
-            : m.getClass().getName();
-        map.putIfAbsent(key, m);
-    }
+        int searchW = 190;
+        int searchX = ox + outerW - searchW - 16;
+        c.fill(searchX, oy + 8, searchX + searchW, oy + 32, 0xFF12151D);
+        border(c, searchX, oy + 8, searchW, 24, 0xFF3B4050);
+        c.drawTextWithShadow(textRenderer, search.isEmpty() ? "Tim module..." : search, searchX + 8, oy + 16, search.isEmpty() ? MUTED : TEXT);
+        if (listeningForKey) c.drawTextWithShadow(textRenderer, "NHAN PHIM...", searchX - 105, oy + 16, ACCENT);
 
-    private static List<Module> collectAllModules() {
-        Map<String, Module> unique = new LinkedHashMap<>();
-
-        // 1. Lay tu ModuleManager qua moi ten method/field co the co
-        for (String name : new String[]{"getModules", "getAllModules", "getModuleList", "modules", "moduleList", "INSTANCE"}) {
-            try {
-                Method m = ModuleManager.class.getMethod(name);
-                Object res = m.invoke(null);
-                if (res instanceof Iterable<?> it) {
-                    for (Object o : it) {
-                        if (o instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                } else if (res instanceof Map<?, ?> mp) {
-                    for (Object v : mp.values()) {
-                        if (v instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                }
-            } catch (Exception ignored) {}
-            try {
-                Field f = ModuleManager.class.getField(name);
-                Object res = f.get(null);
-                if (res instanceof Iterable<?> it) {
-                    for (Object o : it) {
-                        if (o instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                } else if (res instanceof Map<?, ?> mp) {
-                    for (Object v : mp.values()) {
-                        if (v instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                }
-            } catch (Exception ignored) {}
+        int tabY = oy + 52;
+        int tabX = ox + 16;
+        for (Category cat : Category.values()) {
+            String label = cat.name();
+            int tw = textRenderer.getWidth(label) + 20;
+            boolean active = cat == activeCategory;
+            c.fill(tabX, tabY, tabX + tw, tabY + 25, active ? ACCENT_DARK : PANEL_ALT);
+            if (active) c.fill(tabX, tabY + 23, tabX + tw, tabY + 25, ACCENT);
+            c.drawTextWithShadow(textRenderer, label, tabX + 10, tabY + 8, active ? TEXT : MUTED);
+            tabX += tw + 7;
         }
 
-        // 2. Bo sung tat ca module con da quet duoc de khong bao gio bi thieu tren menu
-        for (String fqcn : KNOWN_MODULE_CLASSES) {
-            Module existing = FALLBACK_INSTANCES.get(fqcn);
-            if (existing == null) {
-                try {
-                    Class<?> cls = Class.forName(fqcn);
-                    Object inst = cls.getDeclaredConstructor().newInstance();
-                    if (inst instanceof Module mod) {
-                        FALLBACK_INSTANCES.put(fqcn, mod);
-                        existing = mod;
-                    }
-                } catch (Exception ignored) {}
-            }
-            if (existing != null) {
-                addUniqueModule(unique, existing);
-            }
-        }
+        contentX = ox + 16;
+        contentY = oy + 88;
+        contentH = outerH - 104;
+        settingsX = ox + outerW - 244;
+        contentW = settingsX - contentX - 14;
+        c.fill(contentX, contentY, contentX + contentW, contentY + contentH, 0xA912151D);
+        c.fill(settingsX, contentY, ox + outerW - 16, contentY + contentH, 0xFF141720);
+        border(c, contentX, contentY, contentW, contentH, 0xFF303544);
+        border(c, settingsX, contentY, ox + outerW - 16 - settingsX, contentH, 0xFF303544);
 
-        return new ArrayList<>(unique.values());
-    }
+        c.drawTextWithShadow(textRenderer, activeCategory.name() + " MODULES", contentX + 12, contentY + 10, TEXT);
+        List<Module> modules = filteredModules();
+        c.drawTextWithShadow(textRenderer, modules.size() + " modules", contentX + contentW - 82, contentY + 10, MUTED);
 
-    private List<Module> getModulesByCategory(Category cat) {
-        List<Module> out = new ArrayList<>();
-        for (Module m : collectAllModules()) {
-            if (getCategory(m) == cat) {
-                out.add(m);
-            }
-        }
-        return out;
-    }
-
-    private Category getCategory(Module m) {
-        try {
-            Method method = m.getClass().getMethod("getCategory");
-            Object val = method.invoke(m);
-            if (val instanceof Category c) return c;
-        } catch (Exception ignored) {}
-        try {
-            Field f = m.getClass().getField("category");
-            Object val = f.get(m);
-            if (val instanceof Category c) return c;
-        } catch (Exception ignored) {}
-        Category[] vals = Category.values();
-        return vals.length > 0 ? vals[0] : null;
-    }
-
-    private String getBindText(Module m) {
-        int k = getKeybindFor(m.getName());
-        if (k > 0) return "K:" + k;
-        return "";
-    }
-
-    private boolean isModuleEnabled(Module m) {
-        try {
-            Method method = m.getClass().getMethod("isEnabled");
-            Object val = method.invoke(m);
-            if (val instanceof Boolean b) return b;
-        } catch (Exception ignored) {}
-        return false;
-    }
-
-    private void toggleModule(Module m) {
-        try {
-            Method method = m.getClass().getMethod("toggle");
-            method.invoke(m);
-        } catch (Exception ignored) {}
-    }
-
-    private void drawBorder(DrawContext context, int x, int y, int w, int h, int color) {
-        context.fill(x, y, x + w, y + 1, color);
-        context.fill(x, y + h - 1, x + w, y + h, color);
-        context.fill(x, y, x + 1, y + h, color);
-        context.fill(x + w - 1, y, x + w, y + h, color);
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        hoveredModule = null;
-
-        Category[] cats = Category.values();
-        int colW = 128;
+        int gridTop = contentY + 30;
         int gap = 8;
-        int totalW = cats.length * colW + Math.max(0, cats.length - 1) * gap;
-        int startX = Math.max(8, (this.width - totalW) / 2);
-        int startY = 24;
-        int rowH = 15;
-        int visibleCount = Math.max(6, (this.height - startY - 50) / rowH);
+        int cardW = Math.max(112, (contentW - 28) / 3);
+        int cardH = 38;
+        int cols = Math.max(1, (contentW - 16 + gap) / (cardW + gap));
+        cardW = (contentW - 16 - (cols - 1) * gap) / cols;
+        int rowsVisible = Math.max(1, (contentH - 42) / (cardH + gap));
+        int maxScroll = Math.max(0, (int)Math.ceil(modules.size() / (double)cols) - rowsVisible);
+        int offset = Math.max(0, Math.min(scroll.getOrDefault(activeCategory, 0), maxScroll));
+        scroll.put(activeCategory, offset);
+        hovered = null;
 
-        for (int i = 0; i < cats.length; i++) {
-            Category cat = cats[i];
-            int px = startX + i * (colW + gap);
-            List<Module> mods = getModulesByCategory(cat);
-            int panelH = 18 + Math.max(1, Math.min(visibleCount, mods.size())) * rowH + 4;
-
-            context.fill(px, startY, px + colW, startY + panelH, BG_PANEL);
-            context.fill(px, startY, px + colW, startY + 15, BG_HEADER);
-            drawBorder(context, px, startY, colW, panelH, BORDER_LOTUS);
-
-            String title = cat.name() + " (" + mods.size() + ")";
-            context.drawTextWithShadow(this.textRenderer, title, px + 5, startY + 4, TEXT_ACTIVE);
-
-            int scroll = categoryScroll.getOrDefault(cat, 0);
-            int maxScroll = Math.max(0, mods.size() - visibleCount);
-            if (scroll > maxScroll) scroll = maxScroll;
-            if (scroll < 0) scroll = 0;
-            categoryScroll.put(cat, scroll);
-
-            int drawRows = Math.min(visibleCount, mods.size());
-            for (int r = 0; r < drawRows; r++) {
-                Module mod = mods.get(scroll + r);
-                int ry = startY + 16 + r * rowH;
-                boolean isHover = mouseX >= px + 2 && mouseX <= px + colW - 2 && mouseY >= ry && mouseY < ry + rowH;
-                if (isHover) {
-                    hoveredModule = mod;
-                }
-
-                boolean enabled = isModuleEnabled(mod);
-                int rBg = isHover ? ROW_HOVER : (enabled ? ROW_ON : ROW_OFF);
-                context.fill(px + 2, ry, px + colW - 2, ry + rowH - 1, rBg);
-
-                int nameCol = enabled ? TEXT_ON : TEXT_OFF;
-                context.drawTextWithShadow(this.textRenderer, mod.getName(), px + 5, ry + 3, nameCol);
-
-                String bind = getBindText(mod);
-                if (!bind.isEmpty()) {
-                    int bw = this.textRenderer.getWidth(bind);
-                    context.drawTextWithShadow(this.textRenderer, bind, px + colW - bw - 5, ry + 3, TEXT_MUTED);
-                }
-            }
+        for (int i = offset * cols; i < modules.size() && i < (offset + rowsVisible) * cols; i++) {
+            Module m = modules.get(i);
+            int local = i - offset * cols;
+            int x = contentX + 8 + (local % cols) * (cardW + gap);
+            int y = gridTop + (local / cols) * (cardH + gap);
+            boolean over = mouseX >= x && mouseX <= x + cardW && mouseY >= y && mouseY <= y + cardH;
+            if (over) hovered = m;
+            boolean enabled = m.isEnabled();
+            c.fill(x, y, x + cardW, y + cardH, enabled ? ON : (over ? HOVER : PANEL_ALT));
+            border(c, x, y, cardW, cardH, enabled ? ACCENT : 0xFF343847);
+            c.drawTextWithShadow(textRenderer, m.getName(), x + 9, y + 7, enabled ? TEXT : 0xFFD0CED9);
+            String bind = m.getKey() > 0 ? keyName(m.getKey()) : "NONE";
+            int bw = textRenderer.getWidth(bind);
+            c.drawTextWithShadow(textRenderer, bind, x + cardW - bw - 8, y + 7, MUTED);
+            c.drawTextWithShadow(textRenderer, enabled ? "ON" : "OFF", x + 9, y + 22, enabled ? ACCENT : MUTED);
         }
 
-        if (selectedModule instanceof Xray) {
-            renderXrayConfig(context, mouseX, mouseY);
+        renderSettings(c, mouseX, mouseY, settingsX, contentY, ox + outerW - 16, contentH);
+        super.render(c, mouseX, mouseY, delta);
+    }
+
+    private void renderSettings(DrawContext c, int mouseX, int mouseY, int x, int y, int right, int h) {
+        c.drawTextWithShadow(textRenderer, "SETTINGS", x + 12, y + 10, TEXT);
+        if (selected == null) {
+            c.drawTextWithShadow(textRenderer, "Chon module de xem", x + 12, y + 34, MUTED);
+            c.drawTextWithShadow(textRenderer, "Chuột phải: Settings", x + 12, y + 50, MUTED);
+            c.drawTextWithShadow(textRenderer, "Chuột giữa: Gan phim", x + 12, y + 64, MUTED);
+            return;
         }
-
-        super.render(context, mouseX, mouseY, delta);
-    }
-
-    private int[] getXrayPanelRect() {
-        int w = 180;
-        int h = 196;
-        int x = Math.max(8, this.width - w - 10);
-        int y = Math.max(24, this.height - h - 12);
-        return new int[]{x, y, w, h};
-    }
-
-    private Object[][] getXrayEntries(Xray xray) {
-        return new Object[][]{
-            {"Coal Ore", (Runnable) () -> xray.coalOre = !xray.coalOre, xray.coalOre},
-            {"Iron Ore", (Runnable) () -> xray.ironOre = !xray.ironOre, xray.ironOre},
-            {"Gold Ore", (Runnable) () -> xray.goldOre = !xray.goldOre, xray.goldOre},
-            {"Diamond Ore", (Runnable) () -> xray.diamondOre = !xray.diamondOre, xray.diamondOre},
-            {"Emerald Ore", (Runnable) () -> xray.emeraldOre = !xray.emeraldOre, xray.emeraldOre},
-            {"Lapis Ore", (Runnable) () -> xray.lapisOre = !xray.lapisOre, xray.lapisOre},
-            {"Redstone Ore", (Runnable) () -> xray.redstoneOre = !xray.redstoneOre, xray.redstoneOre},
-            {"Copper Ore", (Runnable) () -> xray.copperOre = !xray.copperOre, xray.copperOre},
-            {"Quartz/Debris", (Runnable) () -> xray.quartzAndDebris = !xray.quartzAndDebris, xray.quartzAndDebris},
-            {"Chests", (Runnable) () -> xray.chests = !xray.chests, xray.chests},
-            {"Spawners", (Runnable) () -> xray.spawners = !xray.spawners, xray.spawners}
-        };
-    }
-
-    private void renderXrayConfig(DrawContext context, int mouseX, int mouseY) {
-        Xray xray = (Xray) selectedModule;
-        int[] rect = getXrayPanelRect();
-        int x = rect[0], y = rect[1], w = rect[2], h = rect[3];
-
-        context.fill(x, y, x + w, y + h, BG_PANEL);
-        context.fill(x, y, x + w, y + 15, BG_HEADER);
-        drawBorder(context, x, y, w, h, BORDER_LOTUS);
-        context.drawTextWithShadow(this.textRenderer, "Config Xray (Ores)", x + 6, y + 4, TEXT_ACTIVE);
-
-        Object[][] entries = getXrayEntries(xray);
-        for (int i = 0; i < entries.length; i++) {
-            String label = (String) entries[i][0];
-            boolean on = (Boolean) entries[i][2];
-            int iy = y + 18 + i * 15;
-            boolean hover = mouseX >= x + 4 && mouseX <= x + w - 4 && mouseY >= iy && mouseY < iy + 14;
-            context.fill(x + 4, iy, x + w - 4, iy + 13, hover ? ROW_HOVER : (on ? ROW_ON : ROW_OFF));
-            context.drawTextWithShadow(this.textRenderer, label, x + 8, iy + 2, on ? TEXT_ON : TEXT_OFF);
-            String st = on ? "ON" : "OFF";
-            int sw = this.textRenderer.getWidth(st);
-            context.drawTextWithShadow(this.textRenderer, st, x + w - sw - 8, iy + 2, on ? TEXT_ON : TEXT_MUTED);
+        c.drawTextWithShadow(textRenderer, selected.getName(), x + 12, y + 34, ACCENT);
+        c.drawTextWithShadow(textRenderer, selected.getViDescription(), x + 12, y + 49, MUTED);
+        int rowY = y + 72;
+        int row = 25;
+        List<Setting> settings = selected.getSettings();
+        for (int i = 0; i < settings.size() && rowY + i * row < y + h - 8; i++) {
+            Setting s = settings.get(i);
+            int sy = rowY + i * row;
+            boolean over = mouseX >= x + 8 && mouseX <= right - 8 && mouseY >= sy && mouseY < sy + 21;
+            c.fill(x + 8, sy, right - 8, sy + 21, over ? HOVER : PANEL_ALT);
+            String label = ViSettingTranslator.translate(s.getName());
+            c.drawTextWithShadow(textRenderer, label, x + 14, sy + 7, TEXT);
+            String value = s.formatValue();
+            int vw = textRenderer.getWidth(value);
+            c.drawTextWithShadow(textRenderer, value, right - vw - 15, sy + 7, ACCENT);
         }
+        if (settings.isEmpty()) c.drawTextWithShadow(textRenderer, "Module nay chua co tuy chon.", x + 12, rowY, MUTED);
     }
+
+    private static String keyName(int key) {
+        if (key == GLFW.GLFW_KEY_TAB) return "TAB";
+        if (key == GLFW.GLFW_KEY_SPACE) return "SPACE";
+        if (key == GLFW.GLFW_KEY_LEFT_SHIFT) return "LSHIFT";
+        if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) return "RSHIFT";
+        return key >= 32 && key <=  Z_KEY_MAX ? Character.toString((char)key) : "K:" + key;
+    }
+    private static final int Z_KEY_MAX = 90;
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (selectedModule instanceof Xray xray) {
-            int[] rect = getXrayPanelRect();
-            int x = rect[0], y = rect[1], w = rect[2], h = rect[3];
-            if (mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h) {
-                Object[][] entries = getXrayEntries(xray);
-                for (int i = 0; i < entries.length; i++) {
-                    int iy = y + 18 + i * 15;
-                    if (mouseX >= x + 4 && mouseX <= x + w - 4 && mouseY >= iy && mouseY < iy + 14) {
-                        ((Runnable) entries[i][1]).run();
-                        return true;
-                    }
-                }
+    public boolean mouseClicked(double mx, double my, int button) {
+        int outerW = Math.min(920, width - 28);
+        int outerH = Math.min(540, height - 28);
+        int ox = (width - outerW) / 2;
+        int oy = (height - outerH) / 2;
+        int tabX = ox + 16;
+        int tabY = oy + 52;
+        for (Category cat : Category.values()) {
+            int tw = textRenderer.getWidth(cat.name()) + 20;
+            if (mx >= tabX && mx <= tabX + tw && my >= tabY && my <= tabY + 25) {
+                activeCategory = cat;
                 return true;
             }
+            tabX += tw + 7;
         }
-
-        if (hoveredModule != null) {
+        if (hovered != null) {
             if (button == 0) {
-                toggleModule(hoveredModule);
+                hovered.toggle();
+                ClientConfig.save();
                 return true;
-            } else if (button == 1) {
-                selectedModule = (selectedModule == hoveredModule) ? null : hoveredModule;
+            }
+            if (button == 1) {
+                selected = selected == hovered ? null : hovered;
+                return true;
+            }
+            if (button == 2) {
+                selected = hovered;
+                listeningForKey = true;
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        if (selected != null && button == 0) {
+            int rowY = contentY + 72;
+            List<Setting> settings = selected.getSettings();
+            for (int i = 0; i < settings.size(); i++) {
+                int sy = rowY + i * 25;
+                if (mx >= settingsX + 8 && mx <= width - 20 && my >= sy && my < sy + 21) {
+                    Setting s = settings.get(i);
+                    if (s.getType() == Setting.Type.BOOLEAN) s.toggleBool();
+                    else if (s.getType() == Setting.Type.MODE) s.cycleMode();
+                    else s.stepValue(mx > settingsX + 120 ? 1 : -1);
+                    ClientConfig.save();
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mx, my, button);
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        Category[] cats = Category.values();
-        int colW = 128;
-        int gap = 8;
-        int totalW = cats.length * colW + Math.max(0, cats.length - 1) * gap;
-        int startX = Math.max(8, (this.width - totalW) / 2);
-        int startY = 24;
-
-        for (int i = 0; i < cats.length; i++) {
-            int px = startX + i * (colW + gap);
-            if (mouseX >= px && mouseX <= px + colW && mouseY >= startY && mouseY <= this.height - 20) {
-                Category cat = cats[i];
-                int cur = categoryScroll.getOrDefault(cat, 0);
-                int deltaScroll = verticalAmount > 0 ? -1 : 1;
-                categoryScroll.put(cat, Math.max(0, cur + deltaScroll));
-                return true;
-            }
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (listeningForKey && selected != null) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE) selected.setKey(-1);
+            else selected.setKey(keyCode);
+            listeningForKey = false;
+            ClientConfig.save();
+            return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) { close(); return true; }
+        if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+            search = search.substring(0, search.length() - 1);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char chr, int modifiers) {
+        if (!listeningForKey && !Character.isISOControl(chr) && search.length() < 32) {
+            search += chr;
+            return true;
+        }
+        return super.charTyped(chr, modifiers);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+        if (mx >= contentX && mx <= settingsX && my >= contentY && my <= contentY + contentH) {
+            scroll.put(activeCategory, Math.max(0, scroll.getOrDefault(activeCategory, 0) + (vertical < 0 ? 1 : -1)));
+            return true;
+        }
+        return super.mouseScrolled(mx, my, horizontal, vertical);
+    }
+
+    @Override
+    public void close() {
+        ClientConfig.save();
+        super.close();
     }
 }
