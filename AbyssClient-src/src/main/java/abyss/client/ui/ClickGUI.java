@@ -32,6 +32,8 @@ public class ClickGUI extends Screen {
     private Module hovered;
     private String search = "";
     private boolean listeningForKey;
+    private Setting editingNumber;
+    private String numberInput = "";
     private int contentX, contentY, contentW, contentH, settingsX;
     private static long lastOpenedMs;
 
@@ -185,7 +187,7 @@ public class ClickGUI extends Screen {
             c.fill(x + 8, sy, right - 8, sy + 21, over ? HOVER : PANEL_ALT);
             String label = ViSettingTranslator.translate(s.getName());
             c.drawTextWithShadow(textRenderer, label, x + 14, sy + 7, TEXT);
-            String value = s.formatValue();
+            String value = editingNumber == s ? numberInput + "_" : s.formatValue();
             int vw = textRenderer.getWidth(value);
             c.drawTextWithShadow(textRenderer, value, right - vw - 15, sy + 7, ACCENT);
         }
@@ -233,13 +235,20 @@ public class ClickGUI extends Screen {
                 return true;
             }
         }
-        if (selected != null && button == 0) {
+        if (selected != null && (button == 0 || button == 1)) {
             int rowY = contentY + 72;
             List<Setting> settings = selected.getSettings();
             for (int i = 0; i < settings.size(); i++) {
                 int sy = rowY + i * 25;
                 if (mx >= settingsX + 8 && mx <= width - 20 && my >= sy && my < sy + 21) {
                     Setting s = settings.get(i);
+                    if (s.getType() == Setting.Type.NUMBER && button == 1) {
+                        editingNumber = s;
+                        numberInput = Integer.toString(s.getValue());
+                        return true;
+                    }
+                    if (button == 1) return true;
+                    editingNumber = null;
                     if (s.getType() == Setting.Type.BOOLEAN) s.toggleBool();
                     else if (s.getType() == Setting.Type.MODE) s.cycleMode();
                     else s.stepValue(mx > settingsX + 120 ? 1 : -1);
@@ -253,6 +262,21 @@ public class ClickGUI extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (editingNumber != null) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                try { if (!numberInput.isBlank() && !numberInput.equals("-")) editingNumber.setValue(Integer.parseInt(numberInput)); }
+                catch (NumberFormatException ignored) {}
+                editingNumber = null;
+                ClientConfig.save();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { editingNumber = null; return true; }
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !numberInput.isEmpty()) {
+                numberInput = numberInput.substring(0, numberInput.length() - 1);
+                return true;
+            }
+            return true;
+        }
         if (listeningForKey && selected != null) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE) selected.setKey(-1);
             else selected.setKey(keyCode);
@@ -270,6 +294,11 @@ public class ClickGUI extends Screen {
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
+        if (editingNumber != null) {
+            if (Character.isDigit(chr) && numberInput.length() < 9) numberInput += chr;
+            else if (chr == '-' && numberInput.isEmpty()) numberInput = "-";
+            return true;
+        }
         if (!listeningForKey && !Character.isISOControl(chr) && search.length() < 32) {
             search += chr;
             return true;
