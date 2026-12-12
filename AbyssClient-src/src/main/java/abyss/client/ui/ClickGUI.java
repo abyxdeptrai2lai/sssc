@@ -19,11 +19,11 @@ public class ClickGUI extends Screen {
     private static final int BG = 0xE9101118;
     private static final int PANEL = 0xF0181B25;
     private static final int PANEL_ALT = 0xFF202431;
-    private static final int ACCENT = 0xFFB64CFF;
-    private static final int ACCENT_DARK = 0xFF7134A6;
+    private static final int ACCENT = 0xFF6875FF;
+    private static final int ACCENT_DARK = 0xFF30365F;
     private static final int TEXT = 0xFFF2F0F7;
     private static final int MUTED = 0xFF9695A5;
-    private static final int ON = 0xFF342344;
+    private static final int ON = 0xFF20232C;
     private static final int HOVER = 0xFF292D3B;
 
     private final Map<Category, Integer> scroll = new EnumMap<>(Category.class);
@@ -123,12 +123,12 @@ public class ClickGUI extends Screen {
         contentX = ox + 16;
         contentY = oy + 88;
         contentH = outerH - 104;
-        settingsX = ox + outerW - 244;
-        contentW = settingsX - contentX - 14;
+        settingsX = selected == null ? ox + outerW - 16 : ox + outerW - 300;
+        contentW = settingsX - contentX - (selected == null ? 0 : 14);
         c.fill(contentX, contentY, contentX + contentW, contentY + contentH, 0xA912151D);
-        c.fill(settingsX, contentY, ox + outerW - 16, contentY + contentH, 0xFF141720);
+        if (selected != null) c.fill(settingsX, contentY, ox + outerW - 16, contentY + contentH, 0xFF141720);
         border(c, contentX, contentY, contentW, contentH, 0xFF303544);
-        border(c, settingsX, contentY, ox + outerW - 16 - settingsX, contentH, 0xFF303544);
+        if (selected != null) border(c, settingsX, contentY, ox + outerW - 16 - settingsX, contentH, 0xFF303544);
 
         c.drawTextWithShadow(textRenderer, activeCategory.name() + " MODULES", contentX + 12, contentY + 10, TEXT);
         List<Module> modules = filteredModules();
@@ -136,9 +136,9 @@ public class ClickGUI extends Screen {
 
         int gridTop = contentY + 30;
         int gap = 8;
-        int cardW = Math.max(112, (contentW - 28) / 3);
-        int cardH = 38;
-        int cols = Math.max(1, (contentW - 16 + gap) / (cardW + gap));
+        int cardW = Math.max(150, (contentW - 36) / 4);
+        int cardH = 92;
+        int cols = Math.max(1, Math.min(4, (contentW - 16 + gap) / (cardW + gap)));
         cardW = (contentW - 16 - (cols - 1) * gap) / cols;
         int rowsVisible = Math.max(1, (contentH - 42) / (cardH + gap));
         int maxScroll = Math.max(0, (int)Math.ceil(modules.size() / (double)cols) - rowsVisible);
@@ -154,16 +154,19 @@ public class ClickGUI extends Screen {
             boolean over = mouseX >= x && mouseX <= x + cardW && mouseY >= y && mouseY <= y + cardH;
             if (over) hovered = m;
             boolean enabled = m.isEnabled();
-            c.fill(x, y, x + cardW, y + cardH, enabled ? ON : (over ? HOVER : PANEL_ALT));
-            border(c, x, y, cardW, cardH, enabled ? ACCENT : 0xFF343847);
-            c.drawTextWithShadow(textRenderer, m.getName(), x + 9, y + 7, enabled ? TEXT : 0xFFD0CED9);
-            String bind = m.getKey() > 0 ? keyName(m.getKey()) : "NONE";
-            int bw = textRenderer.getWidth(bind);
-            c.drawTextWithShadow(textRenderer, bind, x + cardW - bw - 8, y + 7, MUTED);
-            c.drawTextWithShadow(textRenderer, enabled ? "ON" : "OFF", x + 9, y + 22, enabled ? ACCENT : MUTED);
+            c.fill(x, y, x + cardW, y + cardH, enabled ? 0xFF222630 : (over ? 0xFF242731 : 0xFF1B1E26));
+            border(c, x, y, cardW, cardH, selected == m ? ACCENT : 0xFF242832);
+            c.drawTextWithShadow(textRenderer, "?", x + 13, y + 12, MUTED);
+            int sw = 34, sh = 16, sx = x + cardW - 58, sy = y + 12;
+            c.fill(sx, sy, sx + sw, sy + sh, enabled ? ACCENT : 0xFF11141A);
+            c.fill(enabled ? sx + 18 : sx + 2, sy + 2, enabled ? sx + 32 : sx + 16, sy + 14, 0xFFF4F5FF);
+            c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 17, y + 12, MUTED);
+            c.drawTextWithShadow(textRenderer, m.getName(), x + 12, y + cardH - 23, enabled ? TEXT : 0xFF9B9DA8);
+            String bind = m.getKey() > 0 ? keyName(m.getKey()) : "";
+            if (!bind.isEmpty()) c.drawTextWithShadow(textRenderer, bind, x + 12, y + cardH - 10, MUTED);
         }
 
-        renderSettings(c, mouseX, mouseY, settingsX, contentY, ox + outerW - 16, contentH);
+        if (selected != null) renderSettings(c, mouseX, mouseY, settingsX, contentY, ox + outerW - 16, contentH);
         super.render(c, mouseX, mouseY, delta);
     }
 
