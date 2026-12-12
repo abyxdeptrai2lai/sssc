@@ -6,6 +6,7 @@ import abyss.client.module.ModuleManager;
 import abyss.client.util.ClientConfig;
 import abyss.client.util.ViSettingTranslator;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -53,9 +54,11 @@ public class ClickGUI extends Screen {
         "airplace", "timer", "cameraclip"
     );
 
+    private static final Set<String> COMBAT_MODULES = Set.of("autototem", "offhandgap", "totempopcount");
+
     private static final Set<String> PLAYER_MODULES = Set.of(
         "playeresp", "nametags", "healthtags", "antibot", "middleclickfriend",
-        "totempopcount", "autolog", "autorespawn", "autoreconnect", "chatcoords",
+        "autolog", "autorespawn", "autoreconnect", "chatcoords",
         "autogg", "betterchat", "antiafk", "basefinder", "autoeat", "autototem",
         "keypearl", "autobuff", "autoexp", "autohotbarrefill", "autoreplenish",
         "inventorycleaner", "autotool", "autostart"
@@ -119,10 +122,12 @@ public class ClickGUI extends Screen {
 
     private void rebuildVisible() {
         visible.clear();
+        Set<String> seenNames = new HashSet<>();
         String query = search.toLowerCase(Locale.ROOT).trim();
         for (Module module : ModuleManager.getInstance().getModules()) {
             if (module == null || !matchesGroup(module)) continue;
             String name = module.getName().toLowerCase(Locale.ROOT);
+            if (!seenNames.add(name)) continue;
             String viName = module.getViName() == null ? "" : module.getViName().toLowerCase(Locale.ROOT);
             if (!query.isEmpty() && !name.contains(query) && !viName.contains(query)) continue;
             visible.add(module);
@@ -135,7 +140,7 @@ public class ClickGUI extends Screen {
         String name = module.getName().toLowerCase(Locale.ROOT);
         Category original = module.getCategory();
         return switch (group) {
-            case COMBAT -> original == Category.PVP && !MOVEMENT_MODULES.contains(name);
+            case COMBAT -> (original == Category.PVP && !MOVEMENT_MODULES.contains(name)) || COMBAT_MODULES.contains(name);
             case MOVEMENT -> MOVEMENT_MODULES.contains(name);
             case VISUALS -> original == Category.ESP && !PLAYER_MODULES.contains(name);
             case RENDER -> RENDER_MODULES.contains(name)
