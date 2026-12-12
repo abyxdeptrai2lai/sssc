@@ -48,7 +48,7 @@ public final class ClientConfig {
                         case BOOLEAN -> s.setBool(Boolean.parseBoolean(raw));
                         case MODE -> {
                             int index = Integer.parseInt(raw);
-                            for (int i = 0; i < index && i < 32; i++) s.cycleMode();
+                            s.setModeIndex(index);
                         }
                         case NUMBER -> s.setValue(Integer.parseInt(raw));
                     }
@@ -67,7 +67,7 @@ public final class ClientConfig {
             for (Setting s : m.getSettings()) {
                 String value = switch (s.getType()) {
                     case BOOLEAN -> Boolean.toString(s.isEnabled());
-                    case MODE -> Integer.toString(modeIndex(s));
+                    case MODE -> Integer.toString(s.getModeIndex());
                     case NUMBER -> Integer.toString(s.getValue());
                 };
                 p.setProperty(prefix + "setting." + s.getName(), value);
