@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "abyss.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "NoCrystalAnimMixin",
+    "LowFireOverlayMixin",
+    "ClientPlayerEntityMixin"
+  ],
+  "client": [
+    "AbyssHudMixin",
+    "XrayWorldRenderMixin",
+    "ZoomFovMixin",
+    "KeyboardHandler",
+    "ClientCommonNetworkHandlerMixin",
+    "ClientTickMixin",
+    "ClientPlayerEntityMixin",
+    "BlockRenderManagerMixin",
+    "MinecraftClientMixin",
+    "CameraMixin",
+    "InGameOverlayRendererMixin",
+    "WorldRendererMixin",
+    "WorldMixin",
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "ClientPlayNetworkHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
