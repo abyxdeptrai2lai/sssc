@@ -2,36 +2,59 @@ package abyss.client.module.pack;
 
 import abyss.client.Category;
 import abyss.client.module.Module;
+import abyss.client.module.ModuleManager;
 import abyss.client.ui.Setting;
+import net.minecraft.client.MinecraftClient;
 
 public class Timer extends Module {
-    private final Setting s0 = addAndReturn(Setting.number("TickMultiplier", 100, 50, 200, 10));
-    private final Setting s1 = addAndReturn(Setting.bool("SafeCap", true));
+    private final Setting tickMultiplier = addAndReturn(Setting.number("TickMultiplier", 100, 50, 200, 10));
+    private final Setting safeCap = addAndReturn(Setting.bool("SafeCap", true));
+    private final Setting tickMode = addAndReturn(Setting.mode("TickMode", java.util.List.of("Multiply", "Pulse"), 0));
+    private final Setting smoothSync = addAndReturn(Setting.bool("SmoothSync", true));
+    private final Setting speedPct = addAndReturn(Setting.number("SpeedPct", 100, 10, 300, 5));
+    private final Setting pauseInMenu = addAndReturn(Setting.bool("PauseInMenu", true));
+    private final Setting resetOnDisable = addAndReturn(Setting.bool("ResetOnDisable", true));
+    private final Setting limitHighTimer = addAndReturn(Setting.bool("LimitHighTimer", true));
+    private final Setting timerSpeedPct = addAndReturn(Setting.number("TimerSpeedPct", 100, 20, 250, 5));
+    private final Setting timerPulseTicks = addAndReturn(Setting.number("TimerPulseTicks", 10, 1, 40, 1));
 
-        private final Setting extraSet0_846 = addAndReturn(Setting.mode("TickMode", java.util.List.of("Multiply", "Pulse"), 0));
-    private final Setting extraSet1_8791 = addAndReturn(Setting.bool("SmoothSync", true));
-    private final Setting modCustomOpt_0_1002;
-    private final Setting modCustomOpt_1_2037;
-    private final Setting modCustomOpt_2_2656;
-    private final Setting modCustomOpt_3_3143;
-public Timer() {
+    public Timer() {
         super("Timer", "Timer (EXPLOIT)", Category.EXPLOIT);
-        addSetting(Setting.number("SpeedPct", 100, 10, 300, 5));
-        addSetting(Setting.bool("PauseInMenu", true));
-        this.modCustomOpt_0_1002 = addAndReturn(Setting.bool("ResetOnDisable", true));
-        this.modCustomOpt_1_2037 = addAndReturn(Setting.bool("LimitHighTimer", true));
-        this.modCustomOpt_2_2656 = addAndReturn(Setting.number("TimerSpeedPct", 100, 20, 250, 5));
-        this.modCustomOpt_3_3143 = addAndReturn(Setting.number("TimerPulseTicks", 10, 1, 40, 1));
-        setVietnamese("Tăng/giảm nhịp Tick", "Tùy chỉnh chi tiết cho Tăng/giảm nhịp Tick (Timer)");
+        setVietnamese("Tăng/giảm nhịp Tick", "Tùy chỉnh nhịp Timer");
     }
 
-    private Setting addAndReturn(Setting s) {
-        addSetting(s);
-        return s;
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
+    }
+
+    private static Timer activeTimer() {
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            if (module instanceof Timer timer && timer.isEnabled()) return timer;
+        }
+        return null;
+    }
+
+    public static boolean isActive() {
+        return activeTimer() != null;
+    }
+
+    public static float getMultiplier() {
+        Timer timer = activeTimer();
+        if (timer == null) return 1.0f;
+
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (timer.pauseInMenu.isEnabled() && client != null && client.currentScreen != null) return 1.0f;
+
+        int percent = timer.timerSpeedPct.getValue();
+        if (timer.limitHighTimer.isEnabled() || timer.safeCap.isEnabled()) {
+            percent = Math.max(50, Math.min(200, percent));
+        }
+        return Math.max(0.2f, Math.min(3.0f, percent / 100.0f));
     }
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        // Timer is applied by MinecraftClientMixin while the module is enabled.
     }
 }
