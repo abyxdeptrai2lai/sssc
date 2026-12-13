@@ -26,7 +26,7 @@ public class ESP extends Module {
     private static boolean registered = false;
 
     public ESP() {
-        super("ESP", "Renders ESP boxes and crosshair tracers on WorldRenderEvents.LAST", Category.ESP);
+        super("ESP", "Renders entity and chest ESP boxes", Category.ESP);
         registerEvents();
     }
 
@@ -45,15 +45,6 @@ public class ESP extends Module {
             VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
 
             Vec3d camPos = camera.getPos();
-            float pitchRad = (float) Math.toRadians(camera.getPitch());
-            float yawRad = (float) Math.toRadians(camera.getYaw());
-            float cosPitch = (float) Math.cos(pitchRad);
-            Vec3d crosshairDir = new Vec3d(
-                -Math.sin(yawRad) * cosPitch,
-                -Math.sin(pitchRad),
-                Math.cos(yawRad) * cosPitch
-            ).normalize();
-            Vec3d start = camPos.add(crosshairDir.multiply(0.35));
 
             matrices.push();
             matrices.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -64,13 +55,10 @@ public class ESP extends Module {
                 Box box = entity.getBoundingBox();
                 if (entity instanceof PlayerEntity) {
                     WorldRenderer.drawBox(matrices, vc, box, 0.1f, 1.0f, 0.2f, 1.0f);
-                    drawLine(vc, mat, start, box.getCenter(), 0.1f, 1.0f, 0.2f, 0.9f);
                 } else if (entity instanceof HostileEntity || entity instanceof Monster) {
                     WorldRenderer.drawBox(matrices, vc, box, 1.0f, 0.15f, 0.15f, 1.0f);
-                    drawLine(vc, mat, start, box.getCenter(), 1.0f, 0.15f, 0.15f, 0.9f);
                 } else if (entity instanceof ItemEntity) {
                     WorldRenderer.drawBox(matrices, vc, box, 1.0f, 1.0f, 1.0f, 1.0f);
-                    drawLine(vc, mat, start, box.getCenter(), 1.0f, 1.0f, 1.0f, 0.85f);
                 }
             }
 
@@ -84,7 +72,6 @@ public class ESP extends Module {
                         if (be instanceof ChestBlockEntity) {
                             Box cb = new Box(be.getPos());
                             WorldRenderer.drawBox(matrices, vc, cb, 1.0f, 0.88f, 0.1f, 1.0f);
-                            drawLine(vc, mat, start, cb.getCenter(), 1.0f, 0.88f, 0.1f, 0.85f);
                         }
                     }
                 }
@@ -93,11 +80,6 @@ public class ESP extends Module {
             immediate.draw(RenderLayer.getDebugLineStrip(1.5));
             matrices.pop();
         });
-    }
-
-    private static void drawLine(VertexConsumer vc, Matrix4f mat, Vec3d a, Vec3d b, float r, float g, float bl, float al) {
-        vc.vertex(mat, (float) a.x, (float) a.y, (float) a.z).color(r, g, bl, al);
-        vc.vertex(mat, (float) b.x, (float) b.y, (float) b.z).color(r, g, bl, al);
     }
 
     @Override
