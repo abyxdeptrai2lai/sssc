@@ -171,11 +171,11 @@ public class ClickGUI extends Screen {
         settingsX = selected == null ? panelX + panelW - 14 : panelX + panelW - settingsW - 14;
         gridW = settingsX - gridX - (selected == null ? 0 : 10);
 
-        columns = gridW >= 850 ? 4 : gridW >= 560 ? 3 : 2;
+        columns = gridW >= 640 ? 3 : 2;
         int gap = 8;
         cardW = (gridW - 20 - gap * (columns - 1)) / columns;
-        cardH = Math.min(108, Math.max(82, (panelH - 142) / 3));
-        rowsVisible = Math.max(1, (gridBottom - (gridY + 28) + gap) / (cardH + gap));
+        cardH = Math.min(76, Math.max(62, (panelH - 168) / 4));
+        rowsVisible = Math.max(1, (gridBottom - (gridY + 34) + gap) / (cardH + gap));
         settingsListY = gridY + 50;
     }
 
@@ -317,7 +317,7 @@ public class ClickGUI extends Screen {
 
     private Module moduleAt(double mouseX, double mouseY) {
         int listY = gridY + 34;
-        int gap = 10;
+        int gap = 8;
         for (int i = moduleScroll * columns;
              i < visible.size() && i < (moduleScroll + rowsVisible) * columns; i++) {
             int local = i - moduleScroll * columns;
