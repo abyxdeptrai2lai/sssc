@@ -313,7 +313,6 @@ public class AbyssEspRenderer {
                             (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
                     }
                 }
-            }
                 if (e instanceof LivingEntity living && shouldDrawHealthLabel(
                         e, mc, playerEspModule, mobEspModule, healthTagsModule)) {
                     String label = String.format(Locale.ROOT, "%.1f", living.getHealth());
