@@ -343,6 +343,10 @@ public class AbyssEspRenderer {
                                 && (normalChest || trappedChest)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.82f, 0.10f, 1.0f);
+                            if (boolSetting(chestEspModule, "Tracers", false)) {
+                                addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 1.0f, 0.82f, 0.10f, 0.9f);
+                            }
                         }
                         if (chestEspOn && be instanceof EnderChestBlockEntity && inChestRange
                                 && boolSetting(chestEspModule, "EnderChests", true)
@@ -359,16 +363,28 @@ public class AbyssEspRenderer {
                         if (shulkerEspOn && be instanceof ShulkerBoxBlockEntity
                                 && distance <= Math.pow(Math.min(
                                     numberSetting(shulkerEspModule, "ShulkerRange", 48),
-                                    numberSetting(shulkerEspModule, "MaxShulkerDist", 96)), 2)
-                                && boolSetting(chestEspModule, "Shulkers", true)
-                                && boolSetting(chestEspModule, "ChestShulker", true)) {
-                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
+                                    numberSetting(shulkerEspModule, "MaxShulkerDist", 96)), 2)) {
+                            boolean shulkerAllowed = !chestEspOn
+                                || (boolSetting(chestEspModule, "Shulkers", true)
+                                    && boolSetting(chestEspModule, "ChestShulker", true)
+                                    && boolSetting(chestEspModule, "IncludeShulker", true));
+                            if (shulkerAllowed) {
+                                addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                                    pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
+                                if (boolSetting(shulkerEspModule, "TracersToShulker", false)) {
+                                    addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                                        pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 0.75f, 0.25f, 1.0f, 0.9f);
+                                }
+                            }
                         }
                         if (spawnerEspOn && be instanceof MobSpawnerBlockEntity
                                 && distance <= Math.pow(Math.min(numberSetting(spawnerEspModule, "SpawnerRange", 48), numberSetting(spawnerEspModule, "MaxSpawnerDist", 96)), 2)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.35f, 0.15f, 1.0f);
+                            if (boolSetting(spawnerEspModule, "TracersToSpawner", false)) {
+                                addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 1.0f, 0.35f, 0.15f, 0.9f);
+                            }
                         }
                     }
                 }
