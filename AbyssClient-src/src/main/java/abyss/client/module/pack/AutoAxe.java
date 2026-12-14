@@ -6,7 +6,6 @@ import abyss.client.ui.Setting;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.AxeItem;
 import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
 
 public class AutoAxe extends Module {
     private final Setting breakShield = addAndReturn(Setting.bool("BreakShield", true));
