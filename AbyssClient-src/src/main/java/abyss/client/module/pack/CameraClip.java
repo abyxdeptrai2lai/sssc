@@ -26,6 +26,11 @@ public class CameraClip extends Module {
         return instance != null && instance.isEnabled();
     }
 
+    public static CameraClip getInstance() { return instance; }
+    public boolean isClipF5Enabled() { return clipF5.isEnabled(); }
+    public boolean shouldIgnoreBlocks() { return getSetting("IgnoreBlocks").isEnabled(); }
+    public float getCameraDistance() { return camDistance.getValue(); }
+
     @Override
     public void onTick() {
         if (mc.player == null || mc.world == null) return;
