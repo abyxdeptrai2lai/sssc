@@ -14,15 +14,17 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ClientConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("abyssclient.properties");
+    private static final Path EXPORT_FILE = FabricLoader.getInstance().getConfigDir().resolve("abyssclient-export.properties");
     private static boolean loaded;
 
     private ClientConfig() {}
+
+    public static Path getExportFile() { return EXPORT_FILE; }
 
     public static void load() {
         if (loaded) return;
         loaded = true;
         ModuleManager manager = ModuleManager.getInstance();
-        Properties p = new Properties();
         if (!Files.exists(FILE)) {
             for (Module m : manager.getModules()) {
                 if (m.getName().equalsIgnoreCase("AutoSprint")) m.setEnabled(true);
@@ -32,11 +34,14 @@ public final class ClientConfig {
             return;
         }
         try (InputStream in = Files.newInputStream(FILE)) {
+            Properties p = new Properties();
             p.load(in);
-        } catch (IOException ignored) {
-            return;
-        }
-        for (Module m : manager.getModules()) {
+            apply(p);
+        } catch (IOException ignored) {}
+    }
+
+    private static void apply(Properties p) {
+        for (Module m : ModuleManager.getInstance().getModules()) {
             String prefix = "module." + m.getName() + ".";
             m.setKey(parseInt(p.getProperty(prefix + "key"), m.getKey()));
             m.setEnabled(Boolean.parseBoolean(p.getProperty(prefix + "enabled", Boolean.toString(m.isEnabled()))));
@@ -46,14 +51,42 @@ public final class ClientConfig {
                 try {
                     switch (s.getType()) {
                         case BOOLEAN -> s.setBool(Boolean.parseBoolean(raw));
-                        case MODE -> {
-                            int index = Integer.parseInt(raw);
-                            s.setModeIndex(index);
-                        }
+                        case MODE -> s.setModeIndex(Integer.parseInt(raw));
                         case NUMBER -> s.setValue(Integer.parseInt(raw));
                     }
                 } catch (RuntimeException ignored) {}
             }
+        }
+    }
+
+    public static boolean importFrom(Path source) {
+        if (source == null || !Files.isRegularFile(source)) return false;
+        String name = source.getFileName() == null ? "" : source.getFileName().toString().toLowerCase();
+        if (!name.endsWith(".properties") && !name.endsWith(".cfg")) return false;
+        try (InputStream in = Files.newInputStream(source)) {
+            Properties p = new Properties();
+            p.load(in);
+            apply(p);
+            loaded = true;
+            save();
+            return true;
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static boolean exportConfig() {
+        save();
+        try {
+            Files.createDirectories(EXPORT_FILE.getParent());
+            Properties p = new Properties();
+            try (InputStream in = Files.newInputStream(FILE)) { p.load(in); }
+            try (OutputStream out = Files.newOutputStream(EXPORT_FILE)) {
+                p.store(out, "Abyss Client exported settings");
+            }
+            return true;
+        } catch (IOException ignored) {
+            return false;
         }
     }
 
@@ -79,14 +112,6 @@ public final class ClientConfig {
                 p.store(out, "Abyss Client settings");
             }
         } catch (IOException ignored) {}
-    }
-
-    private static int modeIndex(Setting setting) {
-        String current = setting.getMode();
-        int index = 0;
-        // The Setting API exposes cycling but not its mode list; preserve the current value
-        // in a stable single-value representation for the current session.
-        return Math.max(0, index);
     }
 
     private static int parseInt(String value, int fallback) {
