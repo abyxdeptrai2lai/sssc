@@ -8,6 +8,7 @@ import org.lwjgl.glfw.GLFW;
 
 public class Freecam extends Module {
     public static final int DEFAULT_KEY = GLFW.GLFW_KEY_O;
+    private static Freecam instance;
 
     public double moveSpeed = 0.85;
     private Vec3d camPos = null;
@@ -15,6 +16,15 @@ public class Freecam extends Module {
     public Freecam() {
         super("Freecam", "Free camera movement (default key O)", Category.ESP);
         setKey(DEFAULT_KEY);
+        instance = this;
+    }
+
+    public static Freecam getInstance() {
+        return instance;
+    }
+
+    public static boolean isActive() {
+        return instance != null && instance.isEnabled();
     }
 
     @Override
@@ -32,8 +42,7 @@ public class Freecam extends Module {
     public void onTick() {
         if (!isEnabled()) return;
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || mc.player == null || mc.world == null) return;
-        if (mc.currentScreen != null) return;
+        if (mc == null || mc.player == null || mc.world == null || mc.currentScreen != null) return;
 
         if (camPos == null) camPos = mc.player.getEyePos();
 
@@ -54,6 +63,11 @@ public class Freecam extends Module {
         double lookZ = Math.cos(radYaw);
         double rightX = Math.cos(radYaw);
         double rightZ = Math.sin(radYaw);
+        double length = Math.hypot(forward, strafe);
+        if (length > 1.0) {
+            forward /= length;
+            strafe /= length;
+        }
 
         camPos = camPos.add(
             (lookX * forward + rightX * strafe) * speed,
