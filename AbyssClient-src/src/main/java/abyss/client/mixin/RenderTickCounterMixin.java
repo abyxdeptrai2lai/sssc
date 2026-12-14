@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(RenderTickCounter.Dynamic.class)
 public abstract class RenderTickCounterMixin {
@@ -24,7 +25,7 @@ public abstract class RenderTickCounterMixin {
     }
 
     @Inject(method = "beginRenderTick(JZ)I", at = @At("HEAD"))
-    private void abyss$applyTimer(long timeMillis, boolean tick, CallbackInfo ci) {
+    private void abyss$applyTimer(long timeMillis, boolean tick, CallbackInfoReturnable<Integer> cir) {
         if (abyss$baseTickTime <= 0.0f) abyss$baseTickTime = tickTime;
         float multiplier = Timer.getMultiplier();
         tickTime = abyss$baseTickTime / Math.max(0.2f, Math.min(3.0f, multiplier));
