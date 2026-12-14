@@ -75,25 +75,10 @@ public final class ClientConfig {
         }
     }
 
-    public static boolean exportConfig() {
-        save();
-        try {
-            Files.createDirectories(EXPORT_FILE.getParent());
-            Properties p = new Properties();
-            try (InputStream in = Files.newInputStream(FILE)) { p.load(in); }
-            try (OutputStream out = Files.newOutputStream(EXPORT_FILE)) {
-                p.store(out, "Abyss Client exported settings");
-            }
-            return true;
-        } catch (IOException ignored) {
-            return false;
-        }
-    }
-
-    public static void save() {
-        if (!loaded) return;
+    private static Properties snapshot() {
         Properties p = new Properties();
         for (Module m : ModuleManager.getInstance().getModules()) {
+            if (m == null) continue;
             String prefix = "module." + m.getName() + ".";
             p.setProperty(prefix + "key", Integer.toString(m.getKey()));
             p.setProperty(prefix + "enabled", Boolean.toString(m.isEnabled()));
@@ -106,12 +91,29 @@ public final class ClientConfig {
                 p.setProperty(prefix + "setting." + s.getName(), value);
             }
         }
+        return p;
+    }
+
+    public static boolean exportConfig() {
+        try {
+            Files.createDirectories(EXPORT_FILE.getParent());
+            try (OutputStream out = Files.newOutputStream(EXPORT_FILE)) {
+                snapshot().store(out, "Abyss Client exported settings");
+            }
+            return true;
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static void save() {
+        if (!loaded) return;
         try {
             Files.createDirectories(FILE.getParent());
             try (OutputStream out = Files.newOutputStream(FILE)) {
-                p.store(out, "Abyss Client settings");
+                snapshot().store(out, "Abyss Client settings");
             }
-        } catch (IOException ignored) {}
+        } catch (IOException | RuntimeException ignored) {}
     }
 
     private static int parseInt(String value, int fallback) {
