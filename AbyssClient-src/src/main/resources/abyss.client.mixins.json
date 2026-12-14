@@ -28,6 +28,7 @@
     "WorldMixin",
     "BackgroundRendererMixin",
     "GameRendererMixin",
+    "EntityRendererMixin",
     "InGameHudMixin",
     "ClientPlayNetworkHandlerMixin"
   ],
