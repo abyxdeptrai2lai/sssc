@@ -67,7 +67,7 @@ public final class AbyssHudRenderer {
             }
             context.drawItem(stack, x, y);
             if ((settingBool(module, "ShowDurability", true)
-                    && settingBool(module, "ShowDurabilityPct", true)) && stack.getMaxDamage() > 0) {
+                    || settingBool(module, "ShowDurabilityPct", true)) && stack.getMaxDamage() > 0) {
                 int remaining = Math.max(0, 100 - (stack.getDamage() * 100 / stack.getMaxDamage()));
                 int color = settingBool(module, "WarnLowDurability", true) && remaining <= 20
                     ? 0xFFFF5555 : 0xFF55FF55;

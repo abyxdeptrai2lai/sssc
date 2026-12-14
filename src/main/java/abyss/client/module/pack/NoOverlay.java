@@ -11,6 +11,9 @@ public class NoOverlay extends Module {
     public static boolean hideWater() { return isActive() && boolSetting("NoWaterOverlay", true); }
     public static boolean hidePumpkin() { return isActive() && boolSetting("NoPumpkinOverlay", true); }
     public static boolean hideHurtCam() { return isActive() && boolSetting("NoHurtCam", true); }
+    public static boolean hideTotemPopAnimation() {
+        return isActive() && boolSetting("NoTotemPopAnim", false);
+    }
     private static boolean boolSetting(String name, boolean fallback) {
         Setting setting = instance == null ? null : instance.getSetting(name);
         return setting == null ? fallback : setting.isEnabled();

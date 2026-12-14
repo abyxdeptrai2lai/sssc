@@ -8,6 +8,7 @@
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
     "ClientPlayerEntityMixin",
+    "ClientWorldParticleMixin",
     "AbyssHudMixin",
     "EntityHitboxExpandMixin",
     "ChatHudMixin",
