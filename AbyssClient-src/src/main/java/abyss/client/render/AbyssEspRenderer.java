@@ -280,11 +280,38 @@ public class AbyssEspRenderer {
                     for (BlockEntity be : chunk.getBlockEntities().values()) {
                         BlockPos pos = be.getPos();
                         double distance = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-                        if (chestEspOn && be instanceof ChestBlockEntity
-                                && distance <= Math.pow(numberSetting(chestEspModule, "ChestRange", 48), 2)
-                                && boolSetting(chestEspModule, "Chests", true)) {
-                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.82f, 0.10f, 1.0f);
+                        if (chestEspOn) {
+                            Block block = mc.world.getBlockState(pos).getBlock();
+                            int chestRange = Math.min(
+                                numberSetting(chestEspModule, "ChestRange", 48),
+                                Math.min(numberSetting(chestEspModule, "MaxDistance", 64),
+                                         numberSetting(chestEspModule, "ChestEspMaxDist", 64)));
+                            boolean normalChest = block == Blocks.CHEST
+                                && boolSetting(chestEspModule, "Chests", true)
+                                && boolSetting(chestEspModule, "ChestNormal", true);
+                            boolean trappedChest = block == Blocks.TRAPPED_CHEST
+                                && boolSetting(chestEspModule, "TrappedChests", true)
+                                && boolSetting(chestEspModule, "ChestTrapped", true);
+                            boolean enderChest = block == Blocks.ENDER_CHEST
+                                && boolSetting(chestEspModule, "EnderChests", true)
+                                && boolSetting(chestEspModule, "ChestEnder", true)
+                                && boolSetting(chestEspModule, "IncludeEnderChest", true);
+                            boolean barrel = block == Blocks.BARREL
+                                && boolSetting(chestEspModule, "Barrels", true)
+                                && boolSetting(chestEspModule, "ChestBarrel", true)
+                                && boolSetting(chestEspModule, "IncludeBarrels", true);
+                            boolean shulker = be instanceof ShulkerBoxBlockEntity
+                                && boolSetting(chestEspModule, "Shulkers", true)
+                                && boolSetting(chestEspModule, "ChestShulker", true)
+                                && boolSetting(chestEspModule, "IncludeShulker", true);
+                            if (distance <= (double) chestRange * chestRange
+                                    && (normalChest || trappedChest || enderChest || barrel || shulker)) {
+                                float cr = shulker ? 0.75f : (enderChest ? 0.35f : 1.0f);
+                                float cg = shulker ? 0.25f : (enderChest ? 0.15f : 0.82f);
+                                float cb = shulker ? 1.0f : (enderChest ? 0.95f : 0.10f);
+                                addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                                    pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, cr, cg, cb, 1.0f);
+                            }
                         }
                         if (shulkerEspOn && be instanceof ShulkerBoxBlockEntity
                                 && distance <= Math.pow(numberSetting(shulkerEspModule, "MaxShulkerDist", 96), 2)) {
