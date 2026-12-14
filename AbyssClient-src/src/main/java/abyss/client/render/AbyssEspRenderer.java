@@ -224,10 +224,7 @@ public class AbyssEspRenderer {
                 if (e == null || e == mc.player || !e.isAlive()) continue;
 
                 if (playerEspOn && e instanceof PlayerEntity
-                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
-                            numberSetting(playerEspModule, "MaxRange", 64),
-                            Math.min(numberSetting(playerEspModule, "MaxDistance", 96),
-                                     numberSetting(playerEspModule, "PlayerEspMaxDist", 80))), 2)) {
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.max(1, numberSetting(playerEspModule, "MaxRange", 64)), 2)) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
                     boolean showPlayerBox = boolSetting(playerEspModule, "ShowBox", true)
                         && boolSetting(playerEspModule, "PlayerBox3D", true);
@@ -284,9 +281,7 @@ public class AbyssEspRenderer {
                 }
 
                 if (crystalEspOn && e instanceof EndCrystalEntity
-                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
-                            numberSetting(crystalEspModule, "CrystalRange", 32),
-                            numberSetting(crystalEspModule, "MaxCrystalDist", 24)), 2)) {
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.max(1, numberSetting(crystalEspModule, "CrystalRange", 32)), 2)) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
@@ -298,8 +293,7 @@ public class AbyssEspRenderer {
                     boolean passiveAllowed = e instanceof PassiveEntity
                         && boolSetting(mobEspModule, "PassiveMobs", false);
                     boolean hostileOnly = boolSetting(mobEspModule, "HostileOnly", false);
-                    int mobRange = Math.min(numberSetting(mobEspModule, "MobRange", 48),
-                                            numberSetting(mobEspModule, "MaxMobDist", 64));
+                    int mobRange = Math.max(1, numberSetting(mobEspModule, "MobRange", 48));
                     if ((hostileOnly ? hostileAllowed : hostileAllowed || passiveAllowed)
                             && mc.player.squaredDistanceTo(e) <= (double) mobRange * mobRange) {
                         Box b = interpolatedBox(e, tickDelta).expand(0.04);
@@ -348,9 +342,7 @@ public class AbyssEspRenderer {
                 }
 
                 if (itemEspOn && e instanceof ItemEntity item
-                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
-                            numberSetting(itemEspModule, "ItemRange", 48),
-                            numberSetting(itemEspModule, "MaxItemDist", 48)), 2)
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.max(1, numberSetting(itemEspModule, "ItemRange", 48)), 2)
                         && (!boolSetting(itemEspModule, "OnlyValuables", false) || isValuable(item))) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.04);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
@@ -366,8 +358,7 @@ public class AbyssEspRenderer {
                     boolean traceTarget = (isPlayer && tracePlayers)
                         || (!playersOnly && ((isHostile && boolSetting(tracersModule, "TraceHostiles", false))
                             || (isPassive && boolSetting(tracersModule, "TracePassives", false))));
-                    int range = Math.min(numberSetting(tracersModule, "TracerRange", 64),
-                                         numberSetting(tracersModule, "MaxTraceDist", 128));
+                    int range = Math.max(1, numberSetting(tracersModule, "TracerRange", 64));
                     double distanceSq = mc.player.squaredDistanceTo(e);
                     if (traceTarget && distanceSq <= (double) range * range) {
                         Vec3d targetCenter = interpolatedBox(e, tickDelta).getCenter();
@@ -415,8 +406,7 @@ public class AbyssEspRenderer {
                 float r = 0.25f, g = 0.85f, b = 1.0f;
                 boolean show = false;
                 if (blockEspOn && isBlockEspTarget(block, blockEspModule)) {
-                    int range = numberSetting(blockEspModule, "SearchRange",
-                        numberSetting(blockEspModule, "BlockScan", 32));
+                    int range = Math.max(1, numberSetting(blockEspModule, "SearchRange", 32));
                     show = distanceSq <= (double) range * range;
                     if (block == Blocks.ANCIENT_DEBRIS) { r = 1.0f; g = 0.2f; b = 0.75f; }
                     else if (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE) { r = 0.1f; g = 0.9f; b = 1.0f; }
@@ -424,8 +414,7 @@ public class AbyssEspRenderer {
                     else if (block == Blocks.SPAWNER) { r = 1.0f; g = 0.35f; b = 0.1f; }
                     else if (block == Blocks.NETHER_PORTAL) { r = 0.7f; g = 0.2f; b = 1.0f; }
                 } else if (bedEspOn && mc.world.getBlockState(pos).isIn(BlockTags.BEDS)) {
-                    int range = Math.min(numberSetting(bedEspModule, "BedRange", 48),
-                        numberSetting(bedEspModule, "MaxBedDist", 64));
+                    int range = Math.max(1, numberSetting(bedEspModule, "BedRange", 48));
                     show = distanceSq <= (double) range * range;
                     r = 1.0f; g = 0.35f; b = 0.55f;
                 }
@@ -561,16 +550,12 @@ public class AbyssEspRenderer {
 
         int range = 8;
         if (blockEsp != null) {
-            int configuredBlockRange = Math.min(
-                numberSetting(blockEsp, "SearchRange", 32),
-                numberSetting(blockEsp, "BlockScan", 32));
-            range = Math.max(range, Math.min(64, Math.max(8, configuredBlockRange)));
+            range = Math.max(range, Math.min(64,
+                Math.max(8, numberSetting(blockEsp, "SearchRange", 32))));
         }
         if (bedEsp != null) {
-            int configuredBedRange = Math.min(
-                numberSetting(bedEsp, "BedRange", 48),
-                numberSetting(bedEsp, "MaxBedDist", 64));
-            range = Math.max(range, Math.min(64, Math.max(8, configuredBedRange)));
+            range = Math.max(range, Math.min(64,
+                Math.max(8, numberSetting(bedEsp, "BedRange", 48))));
         }
 
         boolean worldChanged = lastSpecialBlockWorld != mc.world;
@@ -632,6 +617,7 @@ public class AbyssEspRenderer {
 
     private static boolean isBlockEspTarget(Block block, abyss.client.module.pack.BlockESP module) {
         if (module == null) return false;
+        if (!boolSetting(module, "OreFilter", true) && isOreBlock(block)) return true;
         if (block == Blocks.ANCIENT_DEBRIS && boolSetting(module, "AncientDebris", true)) return true;
         if ((block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE)
                 && boolSetting(module, "DiamondOre", true)) return true;
@@ -641,6 +627,18 @@ public class AbyssEspRenderer {
         return block == Blocks.NETHER_PORTAL && boolSetting(module, "PortalBlock", false);
     }
 
+    private static boolean isOreBlock(Block block) {
+        return block == Blocks.COAL_ORE || block == Blocks.DEEPSLATE_COAL_ORE
+            || block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE
+            || block == Blocks.COPPER_ORE || block == Blocks.DEEPSLATE_COPPER_ORE
+            || block == Blocks.GOLD_ORE || block == Blocks.DEEPSLATE_GOLD_ORE
+            || block == Blocks.NETHER_GOLD_ORE
+            || block == Blocks.REDSTONE_ORE || block == Blocks.DEEPSLATE_REDSTONE_ORE
+            || block == Blocks.LAPIS_ORE || block == Blocks.DEEPSLATE_LAPIS_ORE
+            || block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE
+            || block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE
+            || block == Blocks.NETHER_QUARTZ_ORE || block == Blocks.ANCIENT_DEBRIS;
+    }
     private static Box interpolatedBox(Entity entity, float tickDelta) {
         Vec3d lerped = entity.getLerpedPos(tickDelta);
         return entity.getBoundingBox().offset(lerped.subtract(entity.getPos()));
