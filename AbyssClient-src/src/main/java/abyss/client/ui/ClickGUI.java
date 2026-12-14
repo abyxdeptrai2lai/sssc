@@ -326,8 +326,7 @@ public class ClickGUI extends Screen {
             c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 20, y + 11, MUTED);
 
             c.drawTextWithShadow(textRenderer, module.getName(), x + 10, y + cardH - 23, enabled ? TEXT : MUTED);
-            String key = module.getKey() > 0
-                ? InputUtil.fromKeyCode(module.getKey(), 0).getLocalizedText().getString() : "NONE";
+            String key = formatKeybind(module.getKey());
             if (!key.isEmpty()) c.drawTextWithShadow(textRenderer, key, x + 10, y + cardH - 11, MUTED);
             c.drawTextWithShadow(textRenderer, "☆", x + cardW - 18, y + cardH - 23, MUTED);
         }
@@ -384,8 +383,25 @@ public class ClickGUI extends Screen {
         return null;
     }
 
+    private static String formatKeybind(int key) {
+        if (key <= -100) {
+            int mouseButton = -key - 100;
+            return mouseButton == GLFW.GLFW_MOUSE_BUTTON_MIDDLE ? "M3"
+                : mouseButton == GLFW.GLFW_MOUSE_BUTTON_4 ? "M4"
+                : mouseButton == GLFW.GLFW_MOUSE_BUTTON_5 ? "M5" : "MOUSE" + (mouseButton + 1);
+        }
+        return key > 0 ? InputUtil.fromKeyCode(key, 0).getLocalizedText().getString() : "NONE";
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (binding != null && (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE
+                || button == GLFW.GLFW_MOUSE_BUTTON_4 || button == GLFW.GLFW_MOUSE_BUTTON_5)) {
+            binding.setKey(-100 - button);
+            binding = null;
+            ClientConfig.save();
+            return true;
+        }
         layout();
         if (mouseX >= searchX && mouseX <= searchX + searchW && mouseY >= searchY && mouseY <= searchY + 28) {
             searchFocused = true;
