@@ -209,7 +209,9 @@ public final class AbyssModuleRuntime {
             boolean duplicateArmor = settingBool(m, "DropDupedArmor", false)
                 && stack.getItem() instanceof ArmorItem
                 && isSameAsEquipped(mc, stack);
-            if (!junk && !duplicateArmor) continue;
+            boolean weakerTool = settingBool(m, "DropWeakerTools", false)
+                && isWeakerToolThanAnother(mc, slot, stack);
+            if (!junk && !duplicateArmor && !weakerTool) continue;
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
                 slot, 1, SlotActionType.THROW, mc.player);
             inventoryCleanDelay = Math.max(0, settingNumber(m, "CleanDelayTicks", 2));
@@ -228,6 +230,46 @@ public final class AbyssModuleRuntime {
         return stack.isOf(Items.ROTTEN_FLESH)
             || stack.isOf(Items.POISONOUS_POTATO)
             || stack.isOf(Items.SPIDER_EYE);
+    }
+
+    private static boolean isWeakerToolThanAnother(MinecraftClient mc, int sourceSlot, ItemStack source) {
+        net.minecraft.block.BlockState sample;
+        int category;
+        if (source.getItem() instanceof net.minecraft.item.PickaxeItem) {
+            category = 1;
+            sample = net.minecraft.block.Blocks.STONE.getDefaultState();
+        } else if (source.getItem() instanceof AxeItem) {
+            category = 2;
+            sample = net.minecraft.block.Blocks.OAK_LOG.getDefaultState();
+        } else if (source.getItem() instanceof net.minecraft.item.ShovelItem) {
+            category = 3;
+            sample = net.minecraft.block.Blocks.DIRT.getDefaultState();
+        } else if (source.getItem() instanceof net.minecraft.item.HoeItem) {
+            category = 4;
+            sample = net.minecraft.block.Blocks.OAK_LEAVES.getDefaultState();
+        } else {
+            return false;
+        }
+        float sourceSpeed = source.getMiningSpeedMultiplier(sample);
+        for (int slot = 0; slot < 36; slot++) {
+            if (slot == sourceSlot) continue;
+            ItemStack candidate = mc.player.getInventory().getStack(slot);
+            if (candidate.isEmpty()) continue;
+            boolean sameCategory = switch (category) {
+                case 1 -> candidate.getItem() instanceof net.minecraft.item.PickaxeItem;
+                case 2 -> candidate.getItem() instanceof AxeItem;
+                case 3 -> candidate.getItem() instanceof net.minecraft.item.ShovelItem;
+                case 4 -> candidate.getItem() instanceof net.minecraft.item.HoeItem;
+                default -> false;
+            };
+            if (!sameCategory) continue;
+            float candidateSpeed = candidate.getMiningSpeedMultiplier(sample);
+            if (candidateSpeed > sourceSpeed + 0.01f) return true;
+            if (Math.abs(candidateSpeed - sourceSpeed) <= 0.01f
+                    && source.getMaxDamage() > 0 && candidate.getMaxDamage() > 0
+                    && candidate.getDamage() < source.getDamage()) return true;
+        }
+        return false;
     }
 
     private static boolean isSameAsEquipped(MinecraftClient mc, ItemStack stack) {
