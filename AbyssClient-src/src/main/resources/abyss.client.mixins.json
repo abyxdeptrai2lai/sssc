@@ -16,7 +16,6 @@
     "ClientCommonNetworkHandlerMixin",
     "ClientTickMixin",
     "ClientPlayerEntityMixin",
-    "BlockRenderManagerMixin",
     "FastBreakBlockStateMixin",
     "FastBreakInteractionMixin",
     "RenderTickCounterMixin",
