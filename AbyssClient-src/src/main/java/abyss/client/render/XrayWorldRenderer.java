@@ -52,7 +52,13 @@ public class XrayWorldRenderer {
         Vec3d camPos = camera.getPos();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
+        // ThroughWalls must bypass the depth buffer; otherwise ore boxes behind
+        // terrain are discarded and Xray appears to work only when ores are exposed.
+        if (xray.throughWalls) {
+            RenderSystem.disableDepthTest();
+        } else {
+            RenderSystem.enableDepthTest();
+        }
         RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
