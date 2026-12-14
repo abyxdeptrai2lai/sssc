@@ -149,6 +149,8 @@ public class AbyssEspRenderer {
         Vec3d rayOrigin = camPos.add(viewDirection.multiply(0.75));
 
         if (xray != null) {
+            if (xray.throughWalls) RenderSystem.disableDepthTest();
+            else RenderSystem.enableDepthTest();
             List<BlockPos> ores = xray.getFoundOres();
             if (ores != null && !ores.isEmpty()) {
                 int count = Math.min(ores.size(), MAX_RENDER_ORES);
@@ -187,6 +189,11 @@ public class AbyssEspRenderer {
                 try { BufferRenderer.drawWithGlobalProgram(lineBuf.end()); } catch (Exception ignored) {}
             }
         }
+
+        // The Xray pass has its own ThroughWalls setting. Restore the ESP depth
+        // policy so another enabled overlay cannot override the Xray option.
+        if (disableDepth) RenderSystem.disableDepthTest();
+        else RenderSystem.enableDepthTest();
 
         if (baseFinder != null) {
             List<BlockPos> baseBlocks = baseFinder.getFoundBlocks();
@@ -535,6 +542,7 @@ public class AbyssEspRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+        RenderSystem.lineWidth(1.0f);
     }
 
     private static boolean isValuable(ItemEntity item) {
