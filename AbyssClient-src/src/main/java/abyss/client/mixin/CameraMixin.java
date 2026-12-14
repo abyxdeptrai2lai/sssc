@@ -18,7 +18,13 @@ public abstract class CameraMixin {
 
     @Inject(method = "clipToSpace", at = @At("HEAD"), cancellable = true, require = 0)
     private void abyss$clipToSpace(float desiredCameraDistance, CallbackInfoReturnable<Float> cir) {
-        if (CameraClip.isActive() || Freecam.isActive()) {
+        CameraClip cameraClip = CameraClip.getInstance();
+        if (cameraClip != null && cameraClip.isEnabled()
+                && cameraClip.isClipF5Enabled() && cameraClip.shouldIgnoreBlocks()) {
+            cir.setReturnValue(cameraClip.getCameraDistance());
+            return;
+        }
+        if (Freecam.isActive()) {
             cir.setReturnValue(desiredCameraDistance);
         }
     }
