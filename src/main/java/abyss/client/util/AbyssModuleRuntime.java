@@ -400,10 +400,10 @@ public final class AbyssModuleRuntime {
         }
         if (gapSlot < 0) return;
         if (gapSlot < 9) {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45, gapSlot, SlotActionType.SWAP, mc.player);
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 9, gapSlot, SlotActionType.SWAP, mc.player);
         } else {
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 10 + (gapSlot - 9), mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 9, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
         }
     }
 
