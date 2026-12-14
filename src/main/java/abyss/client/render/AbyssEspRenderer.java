@@ -50,6 +50,8 @@ import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -348,13 +350,21 @@ public class AbyssEspRenderer {
                     }
                 }
 
-                if (itemEspOn && e instanceof ItemEntity
+                if (itemEspOn && e instanceof ItemEntity itemEntity
                         && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
                             numberSetting(itemEspModule, "ItemRange", 48),
                             numberSetting(itemEspModule, "MaxItemDist", 48)), 2)) {
+                    ItemStack stack = itemEntity.getStack();
+                    if (boolSetting(itemEspModule, "OnlyValuables", false) && !isValuableItem(stack)) continue;
                     Box b = e.getBoundingBox().expand(0.04);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 1.0f, 1.0f, 1.0f, 0.95f);
+                    if (boolSetting(itemEspModule, "ShowItemNames", true)) {
+                        String label = stack.getName().getString();
+                        if (boolSetting(itemEspModule, "ShowStackCount", boolSetting(itemEspModule, "ShowCount", true))
+                                && stack.getCount() > 1) label += " x" + stack.getCount();
+                        drawWorldLabel(mc, camera, camPos, e, label, 0xFFFFFFFF);
+                    }
                 }
 
                 if (tracersOn) {
@@ -482,6 +492,14 @@ public class AbyssEspRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    private static boolean isValuableItem(ItemStack stack) {
+        return stack.isOf(Items.DIAMOND) || stack.isOf(Items.EMERALD)
+            || stack.isOf(Items.ANCIENT_DEBRIS) || stack.isOf(Items.NETHERITE_INGOT)
+            || stack.isOf(Items.GOLD_INGOT) || stack.isOf(Items.IRON_INGOT)
+            || stack.isOf(Items.TOTEM_OF_UNDYING) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)
+            || stack.isOf(Items.ENDER_PEARL) || stack.getItem() instanceof net.minecraft.item.ShulkerBoxItem;
     }
 
     private static boolean shouldDrawHealthLabel(Entity entity, MinecraftClient mc,
