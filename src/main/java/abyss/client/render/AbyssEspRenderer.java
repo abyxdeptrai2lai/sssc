@@ -4,6 +4,7 @@ import abyss.client.module.Module;
 import abyss.client.util.FriendManager;
 import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.BaseFinder;
+import abyss.client.module.pack.AntiBot;
 import abyss.client.module.pack.BedESP;
 import abyss.client.module.pack.HoleESP;
 import abyss.client.module.pack.HealthTags;
@@ -263,6 +264,7 @@ public class AbyssEspRenderer {
 
             for (Entity e : mc.world.getEntities()) {
                 if (e == null || e == mc.player || !e.isAlive()) continue;
+                if (e instanceof PlayerEntity playerEntity && AntiBot.isBot(mc, playerEntity)) continue;
 
                 if (playerEspOn && e instanceof PlayerEntity
                         && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
