@@ -23,7 +23,7 @@ public class Xray extends Module {
     private static final long SCAN_INTERVAL_MS = 1800L;
 
     public boolean throughWalls = true;
-    public boolean tracerLines = false;
+    public boolean tracerLines = true;
     public boolean coalOre = true;
     public boolean iron = true;
     public boolean gold = true;
@@ -48,7 +48,7 @@ public class Xray extends Module {
     private int scanX, scanY, scanZ;
 
     private final Setting throughWallsSetting = addAndReturn(Setting.bool("ThroughWalls", true));
-    private final Setting tracerLinesSetting = addAndReturn(Setting.bool("TracerLines", false));
+    private final Setting tracerLinesSetting = addAndReturn(Setting.bool("TracerLines", true));
     private final Setting coalOreSetting = addAndReturn(Setting.bool("CoalOre", true));
     private final Setting ironSetting = addAndReturn(Setting.bool("IronOre", true));
     private final Setting goldSetting = addAndReturn(Setting.bool("GoldOre", true));
