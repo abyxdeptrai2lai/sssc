@@ -11,6 +11,9 @@ public class AutoSprint extends Module {
     private final Setting sprintWhileHungrySetting = addAndReturn(Setting.bool("SprintWhileHungry", false));
     private final Setting stopOnSneakSetting = addAndReturn(Setting.bool("StopOnSneak", true));
 
+    private boolean wasSprintKeyPressed;
+    private boolean wasSprinting;
+
     public AutoSprint() {
         super("AutoSprint", "Toggle Sprint: automatically sprints whenever moving (Meteor/Wurst logic)", Category.SURVIVAL);
         addSetting(Setting.bool("OmniDirection", false));
@@ -25,12 +28,19 @@ public class AutoSprint extends Module {
     }
 
     @Override
+    protected void onEnable() {
+        if (mc == null || mc.options == null || mc.player == null) return;
+        wasSprintKeyPressed = mc.options.sprintKey.isPressed();
+        wasSprinting = mc.player.isSprinting();
+    }
+
+    @Override
     protected void onDisable() {
         if (mc != null && mc.options != null) {
-            mc.options.sprintKey.setPressed(false);
+            mc.options.sprintKey.setPressed(wasSprintKeyPressed);
         }
         if (mc != null && mc.player != null) {
-            mc.player.setSprinting(false);
+            mc.player.setSprinting(wasSprinting);
         }
     }
 
@@ -45,10 +55,14 @@ public class AutoSprint extends Module {
         }
 
         if (!sprintInWaterSetting.isEnabled() && (mc.player.isTouchingWater() || mc.player.isSubmergedInWater())) {
+            mc.options.sprintKey.setPressed(false);
+            mc.player.setSprinting(false);
             return;
         }
 
         if (!sprintWhileHungrySetting.isEnabled() && mc.player.getHungerManager().getFoodLevel() <= 6) {
+            mc.options.sprintKey.setPressed(false);
+            mc.player.setSprinting(false);
             return;
         }
 
@@ -63,6 +77,7 @@ public class AutoSprint extends Module {
             }
         } else {
             mc.options.sprintKey.setPressed(false);
+            mc.player.setSprinting(false);
         }
     }
 }
