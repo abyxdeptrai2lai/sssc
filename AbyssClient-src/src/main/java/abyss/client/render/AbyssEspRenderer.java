@@ -379,7 +379,7 @@ public class AbyssEspRenderer {
         if (bedEsp != null) range = Math.max(range, Math.min(32,
             numberSetting(bedEsp, "BedRange", 32)));
         int minY = Math.max(mc.world.getBottomY(), center.getY() - 12);
-        int maxY = Math.min(mc.world.getTopYInclusive(), center.getY() + 12);
+        int maxY = Math.min((mc.world.getBottomY() + mc.world.getHeight() - 1), center.getY() + 12);
         java.util.ArrayList<BlockPos> found = new java.util.ArrayList<>();
         BlockPos.Mutable mutable = new BlockPos.Mutable();
         for (int x = center.getX() - range; x <= center.getX() + range; x++) {
