@@ -278,7 +278,7 @@ public final class AbyssModuleRuntime {
                 for (int dz = -range; dz <= range && placed < max; dz++) {
                     BlockPos pos = center.add(dx, dy, dz);
                     if (!mc.world.getBlockState(pos).isReplaceable()
-                            || mc.world.getBlockState(pos.up()).isReplaceable()
+                            || !mc.world.getBlockState(pos.up()).isAir()
                             || mc.world.getBlockState(pos.down()).isReplaceable()) continue;
                     if (mc.player.getBoundingBox().intersects(
                             pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, pos.getY() + 1.0, pos.getZ() + 1.0)) continue;

@@ -7,6 +7,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Base64;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
@@ -22,6 +27,7 @@ public class Waypoints extends Module {
     public Waypoints() {
         super("Waypoints", "Waypoints (ESP)", Category.ESP);
         instance = this;
+        loadWaypoints();
         addSetting(Setting.bool("AutoDeathWaypoint", true));
         addSetting(Setting.bool("ShowBeam", true));
         setVietnamese("Điểm đánh dấu", "Lưu và hiển thị điểm đánh dấu bằng lệnh !wp add <tên>, !wp list, !wp remove <tên>");
@@ -45,7 +51,9 @@ public class Waypoints extends Module {
         Waypoints module = instance;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (module == null || !module.isEnabled() || mc == null || mc.player == null
-                || mc.world == null || message == null || !message.trim().toLowerCase(Locale.ROOT).startsWith("!wp")) {
+                || mc.world == null || message == null) return false;
+        String trimmed = message.trim();
+        if (!(trimmed.equalsIgnoreCase("!wp") || trimmed.toLowerCase(Locale.ROOT).startsWith("!wp "))) {
             return false;
         }
 
@@ -60,10 +68,12 @@ public class Waypoints extends Module {
             } else {
                 WAYPOINTS.put(key, new Waypoint(name, mc.player.getPos(),
                     mc.world.getRegistryKey().getValue().toString()));
+                saveWaypoints();
                 notify(mc, "Đã lưu waypoint: " + name);
             }
         } else if ("remove".equals(action) && parts.length > 2) {
             Waypoint removed = WAYPOINTS.remove(parts[2].trim().toLowerCase(Locale.ROOT));
+            if (removed != null) saveWaypoints();
             notify(mc, removed == null ? "Không tìm thấy waypoint." : "Đã xóa: " + removed.name());
         } else if ("list".equals(action) || parts.length == 1) {
             if (WAYPOINTS.isEmpty()) {
@@ -76,6 +86,52 @@ public class Waypoints extends Module {
             notify(mc, "Dùng: !wp add <tên> | !wp list | !wp remove <tên>");
         }
         return true;
+    }
+
+
+    private static Path waypointFile() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Path root = mc != null && mc.runDirectory != null
+            ? mc.runDirectory.toPath() : Paths.get(".");
+        return root.resolve("config").resolve("abyss").resolve("waypoints.txt");
+    }
+
+    private static void loadWaypoints() {
+        Path file = waypointFile();
+        if (!Files.isRegularFile(file)) return;
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String[] parts = line.split("\\|", 6);
+                if (parts.length != 6) continue;
+                String name = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
+                double x = Double.parseDouble(parts[1]);
+                double y = Double.parseDouble(parts[2]);
+                double z = Double.parseDouble(parts[3]);
+                String dimension = new String(Base64.getUrlDecoder().decode(parts[4]), StandardCharsets.UTF_8);
+                String key = name.toLowerCase(Locale.ROOT);
+                WAYPOINTS.put(key, new Waypoint(name, new Vec3d(x, y, z), dimension));
+            }
+        } catch (Exception ignored) {
+            // Keep valid in-memory data if the optional waypoint file is damaged.
+        }
+    }
+
+    private static void saveWaypoints() {
+        Path file = waypointFile();
+        try {
+            Files.createDirectories(file.getParent());
+            List<String> lines = WAYPOINTS.values().stream().map(waypoint -> {
+                String name = Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(waypoint.name().getBytes(StandardCharsets.UTF_8));
+                String dimension = Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(waypoint.dimension().getBytes(StandardCharsets.UTF_8));
+                Vec3d pos = waypoint.position();
+                return name + "|" + pos.x + "|" + pos.y + "|" + pos.z + "|" + dimension + "|1";
+            }).toList();
+            Files.write(file, lines, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+            // Waypoint display still works for this session if disk persistence is unavailable.
+        }
     }
 
     private static void notify(MinecraftClient mc, String message) {
