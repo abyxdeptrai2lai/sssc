@@ -11,7 +11,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 public class Reach extends Module {
     private final Setting extraReach = addAndReturn(Setting.number("ExtraReach", 2, 0, 6, 1));
     private final Setting entityReachPct = addAndReturn(Setting.number("EntityReachPct", 150, 100, 250, 5));
-    private final Setting blockReachPct = addAndReturn(Setting.number("BlockReachPct", 180, 100, 300, 5));
+    private final Setting blockReachPct = addAndReturn(Setting.number("BlockReachPct", 100, 100, 100, 5));
     private final Setting creativeBypass = addAndReturn(Setting.bool("CreativeBypass", false));
 
     private PlayerEntity trackedPlayer;
@@ -93,7 +93,10 @@ public class Reach extends Module {
         double extra = extraReach.getValue();
 
         double newEntityRange = originalEntityRange * entityPercent + extra;
-        double newBlockRange = originalBlockRange * blockPercent;
+        // Keep block interaction at vanilla range. Extending it client-side can make
+        // placement appear locally and then be rejected by the integrated/remote server.
+        // Reach is intended to extend entity interaction without breaking block placement.
+        double newBlockRange = originalBlockRange;
         entity.setBaseValue(newEntityRange);
         block.setBaseValue(newBlockRange);
 
