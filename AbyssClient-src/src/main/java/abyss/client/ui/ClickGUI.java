@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.nio.file.Path;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.InputUtil;
@@ -83,6 +84,8 @@ public class ClickGUI extends Screen {
     private int settingsScroll;
     private final List<Module> visible = new ArrayList<>();
     private boolean listDirty = true;
+    private boolean awaitingConfigDrop;
+    private String configStatus = "";
 
     private int panelX, panelY, panelW, panelH;
     private int searchX, searchY, searchW;
@@ -261,10 +264,17 @@ public class ClickGUI extends Screen {
             String pageTitle = activeTopTab.toUpperCase(Locale.ROOT);
             c.drawTextWithShadow(textRenderer, pageTitle, panelX + 38, groupY + 56, TEXT);
             if (activeTopTab.equals("Config")) {
-                c.drawTextWithShadow(textRenderer, "Cấu hình module và phím tắt được tự động lưu.", panelX + 38, groupY + 82, MUTED);
-                c.drawTextWithShadow(textRenderer, "Nhấn nút bên dưới để lưu cấu hình ngay.", panelX + 38, groupY + 98, MUTED);
-                fillRound(c, panelX + 38, groupY + 126, 112, 26, CARD_HOVER, 8);
-                c.drawTextWithShadow(textRenderer, "Lưu cấu hình", panelX + 50, groupY + 135, TEXT);
+                c.drawTextWithShadow(textRenderer, "Cấu hình tự động lưu khi thay đổi.", panelX + 38, groupY + 82, MUTED);
+                c.drawTextWithShadow(textRenderer, "Xuất file hoặc kéo file .properties vào cửa sổ Minecraft.", panelX + 38, groupY + 98, MUTED);
+                fillRound(c, panelX + 38, groupY + 126, 124, 28, CARD_HOVER, 8);
+                drawBorder(c, panelX + 38, groupY + 126, 124, 28, BORDER);
+                c.drawTextWithShadow(textRenderer, "Xuất config", panelX + 62, groupY + 136, TEXT);
+                fillRound(c, panelX + 172, groupY + 126, 124, 28, CARD_HOVER, 8);
+                drawBorder(c, panelX + 172, groupY + 126, 124, 28, BORDER);
+                c.drawTextWithShadow(textRenderer, "Nhập config", panelX + 196, groupY + 136, TEXT);
+                String status = awaitingConfigDrop ? "Đang chờ kéo file config vào Minecraft..." : configStatus;
+                if (!status.isEmpty()) c.drawTextWithShadow(textRenderer, status, panelX + 38, groupY + 168, 0xFFFFD479);
+                c.drawTextWithShadow(textRenderer, "File xuất: .minecraft/config/abyssclient-export.properties", panelX + 38, groupY + 188, MUTED);
             } else if (activeTopTab.equals("Friends")) {
                 c.drawTextWithShadow(textRenderer, "Quản lý bạn bè chưa được triển khai trong bản này.", panelX + 38, groupY + 82, MUTED);
             } else if (activeTopTab.equals("HUD")) {
@@ -398,11 +408,18 @@ public class ClickGUI extends Screen {
             topX += textRenderer.getWidth(tab) + 31;
         }
 
-        if (activeTopTab.equals("Config")
-                && mouseX >= panelX + 38 && mouseX <= panelX + 150
-                && mouseY >= groupY + 126 && mouseY <= groupY + 152) {
-            ClientConfig.save();
-            return true;
+        if (activeTopTab.equals("Config") && mouseY >= groupY + 126 && mouseY <= groupY + 154) {
+            if (mouseX >= panelX + 38 && mouseX <= panelX + 162) {
+                boolean ok = ClientConfig.exportConfig();
+                configStatus = ok ? "Đã xuất: abyssclient-export.properties" : "Xuất config thất bại.";
+                awaitingConfigDrop = false;
+                return true;
+            }
+            if (mouseX >= panelX + 172 && mouseX <= panelX + 296) {
+                awaitingConfigDrop = true;
+                configStatus = "Kéo file .properties từ máy tính vào cửa sổ game.";
+                return true;
+            }
         }
 
         if (mouseY >= groupY && mouseY <= groupY + 25) {
