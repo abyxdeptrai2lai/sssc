@@ -5,6 +5,7 @@ import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
 
@@ -60,7 +61,6 @@ public class AutoReplenish extends Module {
         if (item == Items.TOTEM_OF_UNDYING) return refillTotems.isEnabled();
         if (item == Items.ENDER_PEARL) return refillPearls.isEnabled();
         if (item == Items.END_CRYSTAL) return refillCrystals.isEnabled();
-        return refillBlocks.isEnabled() && item.getDefaultStack().isIn(net.minecraft.registry.tag.BlockTags.BASE_STONE_OVERWORLD)
-            || refillBlocks.isEnabled() && item.getDefaultStack().getItem() instanceof net.minecraft.item.BlockItem;
+        return refillBlocks.isEnabled() && item instanceof BlockItem;
     }
 }
