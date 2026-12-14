@@ -5,6 +5,7 @@ import abyss.client.module.pack.TotemPopCount;
 import abyss.client.ui.ClickGUI;
 import abyss.client.module.ModuleManager;
 import abyss.client.ui.Setting;
+import abyss.client.util.AbyssModuleRuntime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
