@@ -6,6 +6,7 @@ import abyss.client.ui.Setting;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.entity.TntEntity;
 
 public class AutoShield extends Module {
     private final Setting healthTrigger = addAndReturn(Setting.number("HealthTrigger", 12, 2, 20, 1));
@@ -37,25 +38,28 @@ public class AutoShield extends Module {
 
         double range = triggerRange.getValue();
         boolean lowHealth = mc.player.getHealth() <= healthTrigger.getValue();
-        boolean threat = false;
+        boolean arrowThreat = false;
+        boolean meleeThreat = false;
+        boolean explosionThreat = false;
 
         for (Entity entity : mc.world.getOtherEntities(mc.player,
                 mc.player.getBoundingBox().expand(range))) {
             if (!entity.isAlive() || mc.player.squaredDistanceTo(entity) > range * range) continue;
             if (blockArrows.isEnabled() && entity instanceof PersistentProjectileEntity projectile
                     && projectile.getOwner() != mc.player) {
-                threat = true;
-                break;
+                arrowThreat = true;
             }
             if (blockMelee.isEnabled() && entity instanceof HostileEntity) {
-                threat = true;
-                break;
+                meleeThreat = true;
             }
         }
 
-        // BlockExplosions is reserved for a future explicit explosion predictor;
-        // do not hold the shield continuously based on a guessed explosion.
-        mc.options.useKey.setPressed(threat || (lowHealth && threat));
+            if (blockExplosions.isEnabled() && entity instanceof TntEntity tnt && tnt.getFuse() <= 10) {
+                explosionThreat = true;
+            }
+        }
+
+        mc.options.useKey.setPressed(arrowThreat || explosionThreat || (lowHealth && meleeThreat));
     }
 
     @Override
