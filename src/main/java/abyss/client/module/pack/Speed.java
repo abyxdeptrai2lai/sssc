@@ -59,4 +59,4 @@ public class Speed extends Module {
         Vec3d vel = mc.player.getVelocity();
         mc.player.setVelocity(vel.x * multiplier, vel.y, vel.z * multiplier);
     }
-}}
+}
