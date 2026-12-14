@@ -63,6 +63,7 @@ public final class AbyssModuleRuntime {
     private static int bowSpamTicks;
     private static long nextBowSpamAt;
     private static long nextAutoClickAt;
+    private static long nextTriggerAt;
     private static int autoClickBurstCount;
     private static int autoClickPauseTicks;
 
@@ -587,7 +588,7 @@ public final class AbyssModuleRuntime {
         String part = settingMode(m, "AimPart", "Chest");
         double targetY = switch (part) {
             case "Head" -> target.getY() + target.getHeight() * 0.90;
-            case "Eyes" -> target.getY() + target.getEyeHeight();
+            case "Eyes" -> target.getY() + target.getEyeHeight(target.getPose());
             case "Closest" -> target.getY() + target.getHeight() * 0.65;
             default -> target.getY() + target.getHeight() * 0.55;
         };
@@ -911,6 +912,10 @@ public final class AbyssModuleRuntime {
     private static int settingNumber(Module module, String key, int fallback) {
         Setting setting = module.getSetting(key);
         return setting == null ? fallback : setting.getValue();
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private static String settingMode(Module module, String key, String fallback) {
