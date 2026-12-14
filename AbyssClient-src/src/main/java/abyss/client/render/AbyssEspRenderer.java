@@ -3,6 +3,7 @@ package abyss.client.render;
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.BaseFinder;
+import abyss.client.module.pack.BlockESP;
 import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
 import abyss.client.module.pack.MobESP;
@@ -61,6 +62,7 @@ public class AbyssEspRenderer {
         ChestESP chestEspModule = null;
         ShulkerESP shulkerEspModule = null;
         SpawnerESP spawnerEspModule = null;
+        BlockESP blockEspModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
@@ -74,6 +76,7 @@ public class AbyssEspRenderer {
             else if (m instanceof ChestESP chest) chestEspModule = chest;
             else if (m instanceof ShulkerESP shulker) shulkerEspModule = shulker;
             else if (m instanceof SpawnerESP spawner) spawnerEspModule = spawner;
+            else if (m instanceof BlockESP blockEsp) blockEspModule = blockEsp;
         }
 
         boolean playerEspOn = playerEspModule != null;
@@ -84,7 +87,8 @@ public class AbyssEspRenderer {
         boolean chestEspOn = chestEspModule != null;
         boolean shulkerEspOn = shulkerEspModule != null;
         boolean spawnerEspOn = spawnerEspModule != null;
-        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn) return;
+        boolean blockEspOn = blockEspModule != null;
+        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -151,6 +155,25 @@ public class AbyssEspRenderer {
                     }
                 }
                 try { BufferRenderer.drawWithGlobalProgram(lineBuf.end()); } catch (Exception ignored) {}
+            }
+        }
+
+        if (blockEspOn) {
+            List<BlockPos> selectedBlocks = blockEspModule.getFoundBlocks();
+            if (selectedBlocks != null && !selectedBlocks.isEmpty()) {
+                BufferBuilder selectedLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+                for (BlockPos pos : selectedBlocks) {
+                    Block block = mc.world.getBlockState(pos).getBlock();
+                    float r = 0.15f, g = 0.95f, b = 0.95f;
+                    if (block == Blocks.ANCIENT_DEBRIS) { r = 1.0f; g = 0.20f; b = 0.75f; }
+                    else if (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE) { r = 0.0f; g = 0.85f; b = 1.0f; }
+                    else if (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE) { r = 0.1f; g = 1.0f; b = 0.2f; }
+                    else if (block == Blocks.SPAWNER) { r = 1.0f; g = 0.35f; b = 0.1f; }
+                    else if (block == Blocks.NETHER_PORTAL || block == Blocks.END_PORTAL) { r = 0.65f; g = 0.2f; b = 1.0f; }
+                    addBoxLines(selectedLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, r, g, b, 1.0f);
+                }
+                try { BufferRenderer.drawWithGlobalProgram(selectedLines.end()); } catch (Exception ignored) {}
             }
         }
 
