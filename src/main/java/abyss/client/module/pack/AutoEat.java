@@ -40,7 +40,8 @@ public class AutoEat extends Module {
     @Override
     public void onTick() {
         if (mc == null || mc.player == null || mc.world == null || mc.interactionManager == null) return;
-        if (mc.currentScreen != null && !eatInInventorySetting.isEnabled()) return;
+        if (mc.currentScreen != null
+                && (!eatInInventorySetting.isEnabled() || !(mc.currentScreen instanceof InventoryScreen))) return;
         if (waitTicks > 0) {
             waitTicks--;
             return;

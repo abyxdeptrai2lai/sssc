@@ -26,6 +26,7 @@ public class AutoBuff extends Module {
     private final Setting refreshTicksSetting = addAndReturn(Setting.number("RefreshTicks", 40, 10, 160, 10));
 
     private int cooldown = 0;
+    private int restoreSlot = -1;
 
     public AutoBuff() {
         super("AutoBuff", "Automatically drinks or throws beneficial potions when missing or expiring", Category.SURVIVAL);
@@ -44,6 +45,14 @@ public class AutoBuff extends Module {
             cooldown--;
             return;
         }
+        if (mc.player.isUsingItem() && mc.player.getActiveItem().getItem() instanceof PotionItem) return;
+        if (restoreSlot >= 0 && !mc.player.isUsingItem()) {
+            if (returnSlotSetting.isEnabled() && restoreSlot < 9) {
+                mc.player.getInventory().selectedSlot = restoreSlot;
+            }
+            restoreSlot = -1;
+            if (mc.options != null) mc.options.useKey.setPressed(false);
+        }
 
         RegistryEntry<StatusEffect> neededEffect = findNeededEffect();
         if (neededEffect == null) return;
@@ -54,8 +63,8 @@ public class AutoBuff extends Module {
             if (invSlot != -1) {
                 int targetHotbar = findBestHotbarSlotForMove();
                 moveInvToHotbar(invSlot, targetHotbar);
-                hotbarSlot = targetHotbar;
                 cooldown = 4;
+                return;
             }
         }
 
@@ -73,18 +82,29 @@ public class AutoBuff extends Module {
             mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
             mc.player.swingHand(Hand.MAIN_HAND);
             mc.player.setPitch(prevPitch);
+            if (returnSlotSetting.isEnabled()) mc.player.getInventory().selectedSlot = prevSlot;
             cooldown = 8;
         } else if (stack.getItem() instanceof PotionItem) {
             mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-            if (mc.options != null) {
-                mc.options.useKey.setPressed(true);
-            }
-            cooldown = 6;
+            if (mc.options != null) mc.options.useKey.setPressed(true);
+            restoreSlot = prevSlot;
+            cooldown = 32;
         }
 
-        if (returnSlotSetting.isEnabled() && prevSlot >= 0 && prevSlot < 9 && !(stack.getItem() instanceof PotionItem)) {
+        if ((stack.getItem() instanceof SplashPotionItem || stack.getItem() instanceof LingeringPotionItem)
+                && returnSlotSetting.isEnabled() && prevSlot >= 0 && prevSlot < 9) {
             mc.player.getInventory().selectedSlot = prevSlot;
         }
+    }
+
+    @Override
+    protected void onDisable() {
+        if (mc != null && mc.options != null) mc.options.useKey.setPressed(false);
+        if (mc != null && mc.player != null && restoreSlot >= 0 && restoreSlot < 9) {
+            mc.player.getInventory().selectedSlot = restoreSlot;
+        }
+        restoreSlot = -1;
+        cooldown = 0;
     }
 
     private RegistryEntry<StatusEffect> findNeededEffect() {
