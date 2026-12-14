@@ -13,6 +13,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.lwjgl.glfw.GLFW;
 
 public final class ClientConfig {
+    private static final int CONFIG_VERSION = 2;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("abyssclient.properties");
     private static final Path EXPORT_FILE = FabricLoader.getInstance().getConfigDir().resolve("abyssclient-export.properties");
     private static boolean loaded;
@@ -36,7 +37,17 @@ public final class ClientConfig {
         try (InputStream in = Files.newInputStream(FILE)) {
             Properties p = new Properties();
             p.load(in);
-            apply(p);
+            int version = parseInt(p.getProperty("config.version"), 0);
+            if (version < CONFIG_VERSION) {
+                // Older configs could carry an accidental Reach=true state.
+                // Reset it once during migration, then preserve the user's future choice.
+                p.setProperty("module.Reach.enabled", "false");
+                p.setProperty("config.version", Integer.toString(CONFIG_VERSION));
+                apply(p);
+                save();
+            } else {
+                apply(p);
+            }
         } catch (IOException ignored) {}
     }
 
@@ -77,6 +88,7 @@ public final class ClientConfig {
 
     private static Properties snapshot() {
         Properties p = new Properties();
+        p.setProperty("config.version", Integer.toString(CONFIG_VERSION));
         for (Module m : ModuleManager.getInstance().getModules()) {
             if (m == null) continue;
             String prefix = "module." + m.getName() + ".";
