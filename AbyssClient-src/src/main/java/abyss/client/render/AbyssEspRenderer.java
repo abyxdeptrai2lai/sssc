@@ -7,6 +7,8 @@ import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
 import abyss.client.module.pack.Tracers;
 import abyss.client.module.pack.Xray;
+import abyss.client.ui.Setting;
+import net.minecraft.entity.passive.PassiveEntity;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
 import net.minecraft.block.Block;
@@ -44,19 +46,22 @@ public class AbyssEspRenderer {
 
         Xray xray = null;
         BaseFinder baseFinder = null;
-        boolean playerEspOn = false;
-        boolean crystalEspOn = false;
-        boolean tracersOn = false;
+        PlayerESP playerEspModule = null;
+        CrystalESP crystalEspModule = null;
+        Tracers tracersModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
             if (m instanceof Xray x) xray = x;
             else if (m instanceof BaseFinder bf) baseFinder = bf;
-            else if (m instanceof PlayerESP) playerEspOn = true;
-            else if (m instanceof CrystalESP) crystalEspOn = true;
-            else if (m instanceof Tracers) tracersOn = true;
+            else if (m instanceof PlayerESP p) playerEspModule = p;
+            else if (m instanceof CrystalESP c) crystalEspModule = c;
+            else if (m instanceof Tracers t) tracersModule = t;
         }
 
+        boolean playerEspOn = playerEspModule != null;
+        boolean crystalEspOn = crystalEspModule != null;
+        boolean tracersOn = tracersModule != null;
         if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
@@ -101,6 +106,8 @@ public class AbyssEspRenderer {
 
                 RenderSystem.lineWidth(2.2f);
                 BufferBuilder lineBuf = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+                int tracerStride = Math.max(1, (count + 11) / 12);
+                int tracedOres = 0;
                 for (int i = 0; i < count; i++) {
                     BlockPos pos = ores.get(i);
                     Block block = mc.world.getBlockState(pos).getBlock();
@@ -109,11 +116,12 @@ public class AbyssEspRenderer {
                     addBoxLines(lineBuf, mat, pos.getX(), pos.getY(), pos.getZ(),
                         pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, rgb[0], rgb[1], rgb[2], 1.0f);
 
-                    if (xray.tracerLines) {
+                    if (xray.tracerLines && tracedOres < 12 && i % tracerStride == 0) {
                         addLine(lineBuf, mat,
                             (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                             pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
                             rgb[0], rgb[1], rgb[2], 0.85f);
+                        tracedOres++;
                     }
                 }
                 try { BufferRenderer.drawWithGlobalProgram(lineBuf.end()); } catch (Exception ignored) {}
@@ -148,7 +156,7 @@ public class AbyssEspRenderer {
             for (Entity e : mc.world.getEntities()) {
                 if (e == null || e == mc.player || !e.isAlive()) continue;
 
-                if (playerEspOn && e instanceof PlayerEntity) {
+                if (playerEspOn && e instanceof PlayerEntity && boolSetting(playerEspModule, "ShowBox", true)) {
                     Box b = e.getBoundingBox().expand(0.05);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
@@ -160,13 +168,26 @@ public class AbyssEspRenderer {
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
                 }
 
-                if (tracersOn && (e instanceof PlayerEntity || e instanceof EndCrystalEntity || e instanceof HostileEntity)) {
-                    Vec3d targetCenter = e.getBoundingBox().getCenter();
-                    float r = (e instanceof PlayerEntity) ? 1.0f : ((e instanceof EndCrystalEntity) ? 0.85f : 1.0f);
-                    float g = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 0.30f : 0.75f);
-                    float bCol = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 1.0f : 0.20f);
-                    addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                        (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
+                if (tracersOn) {
+                    boolean isPlayer = e instanceof PlayerEntity;
+                    boolean isHostile = e instanceof HostileEntity;
+                    boolean isPassive = e instanceof PassiveEntity;
+                    boolean playersOnly = boolSetting(tracersModule, "PlayersOnly", true);
+                    boolean traceTarget = playersOnly
+                        ? isPlayer
+                        : (isPlayer && boolSetting(tracersModule, "TracePlayers", true))
+                            || (isHostile && boolSetting(tracersModule, "TraceHostiles", false))
+                            || (isPassive && boolSetting(tracersModule, "TracePassives", false));
+                    int range = Math.min(numberSetting(tracersModule, "TracerRange", 64),
+                                         numberSetting(tracersModule, "MaxTraceDist", 128));
+                    if (traceTarget && mc.player.squaredDistanceTo(e) <= (double) range * range) {
+                        Vec3d targetCenter = e.getBoundingBox().getCenter();
+                        float r = 1.0f;
+                        float g = isPlayer ? 0.35f : (isHostile ? 0.75f : 0.90f);
+                        float bCol = isPlayer ? 0.35f : (isHostile ? 0.20f : 0.35f);
+                        addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
+                    }
                 }
             }
             try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
@@ -176,6 +197,16 @@ public class AbyssEspRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    private static boolean boolSetting(Module module, String name, boolean fallback) {
+        Setting setting = module == null ? null : module.getSetting(name);
+        return setting == null ? fallback : setting.isEnabled();
+    }
+
+    private static int numberSetting(Module module, String name, int fallback) {
+        Setting setting = module == null ? null : module.getSetting(name);
+        return setting == null ? fallback : setting.getValue();
     }
 
     private static float[] oreColor(Block block) {
