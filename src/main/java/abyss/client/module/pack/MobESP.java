@@ -5,7 +5,7 @@ import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 
 public class MobESP extends Module {
-    private final Setting s0 = addAndReturn(Setting.number("MobRange", 48, 8, 128, 8));
+    private final Setting s0 = addAndReturn(Setting.number("MobRange", 96, 16, 256, 16));
     private final Setting s1 = addAndReturn(Setting.bool("HostileOnly", false));
 
     public MobESP() {
@@ -13,7 +13,7 @@ public class MobESP extends Module {
         addSetting(Setting.bool("HostileMobs", true));
         addSetting(Setting.bool("PassiveMobs", false));
         addSetting(Setting.bool("ShowHealth", true));
-        addSetting(Setting.number("MaxMobDist", 64, 16, 192, 16));
+        addSetting(Setting.number("MaxMobDist", 128, 16, 256, 16));
         setVietnamese("ESP quái/thú", "Tùy chỉnh chi tiết cho ESP quái/thú (MobESP)");
     }
 

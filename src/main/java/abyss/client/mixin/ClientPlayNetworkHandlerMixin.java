@@ -1,5 +1,6 @@
 package abyss.client.mixin;
 
+import abyss.client.module.pack.TotemPopCount;
 import abyss.client.modules.impl.PingSpoof;
 import abyss.client.modules.impl.Velocity;
 import java.util.concurrent.Executors;
@@ -9,6 +10,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,6 +23,14 @@ public class ClientPlayNetworkHandlerMixin {
         t.setDaemon(true);
         return t;
     });
+
+    @Inject(method = "onEntityStatus", at = @At("TAIL"), require = 0)
+    private void abyss$countTotemPop(EntityStatusS2CPacket packet, CallbackInfo ci) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.world == null) return;
+        if (packet.getStatus() == 35) TotemPopCount.handlePop(packet.getEntity(mc.world));
+        else if (packet.getStatus() == 3) TotemPopCount.handleDeath(packet.getEntity(mc.world));
+    }
 
     @Inject(method = "onEntityVelocityUpdate", at = @At("HEAD"), cancellable = true, require = 0)
     private void abyss$onEntityVelocityUpdate(EntityVelocityUpdateS2CPacket packet, CallbackInfo ci) {

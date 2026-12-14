@@ -18,8 +18,11 @@ public class ClientTickMixin {
         }
 
         for (Module mod : ModuleManager.getInstance().getModules()) {
-            if (mod.isEnabled()) {
+            if (mod == null || !mod.isEnabled()) continue;
+            try {
                 mod.onTick();
+            } catch (Throwable ignored) {
+                // One broken module must not prevent the remaining modules from ticking.
             }
         }
     }

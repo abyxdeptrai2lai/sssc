@@ -3,6 +3,9 @@ package abyss.client.render;
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.BaseFinder;
+import abyss.client.module.pack.BedESP;
+import abyss.client.module.pack.HoleESP;
+import abyss.client.module.pack.HealthTags;
 import abyss.client.module.pack.BlockESP;
 import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
@@ -15,8 +18,10 @@ import abyss.client.module.pack.Tracers;
 import abyss.client.module.pack.Xray;
 import abyss.client.ui.Setting;
 import net.minecraft.entity.passive.PassiveEntity;
+import net.minecraft.entity.LivingEntity;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
@@ -24,6 +29,9 @@ import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
@@ -44,7 +52,7 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
 public class AbyssEspRenderer {
-    private static final int MAX_RENDER_ORES = 450;
+    private static final int MAX_RENDER_ORES = 2500;
     private static final int MAX_RENDER_BASE = 250;
 
     public static void renderAll(MinecraftClient mc, float tickDelta, Matrix4f worldViewMatrix) {
@@ -54,6 +62,9 @@ public class AbyssEspRenderer {
 
         Xray xray = null;
         BaseFinder baseFinder = null;
+        BedESP bedEspModule = null;
+        HoleESP holeEspModule = null;
+        HealthTags healthTagsModule = null;
         PlayerESP playerEspModule = null;
         CrystalESP crystalEspModule = null;
         Tracers tracersModule = null;
@@ -68,6 +79,9 @@ public class AbyssEspRenderer {
             if (m == null || !m.isEnabled()) continue;
             if (m instanceof Xray x) xray = x;
             else if (m instanceof BaseFinder bf) baseFinder = bf;
+            else if (m instanceof BedESP bed) bedEspModule = bed;
+            else if (m instanceof HoleESP hole) holeEspModule = hole;
+            else if (m instanceof HealthTags health) healthTagsModule = health;
             else if (m instanceof PlayerESP p) playerEspModule = p;
             else if (m instanceof CrystalESP c) crystalEspModule = c;
             else if (m instanceof Tracers t) tracersModule = t;
@@ -79,6 +93,9 @@ public class AbyssEspRenderer {
             else if (m instanceof BlockESP blockEsp) blockEspModule = blockEsp;
         }
 
+        boolean bedEspOn = bedEspModule != null;
+        boolean holeEspOn = holeEspModule != null;
+        boolean healthTagsOn = healthTagsModule != null;
         boolean playerEspOn = playerEspModule != null;
         boolean crystalEspOn = crystalEspModule != null;
         boolean tracersOn = tracersModule != null;
@@ -88,20 +105,20 @@ public class AbyssEspRenderer {
         boolean shulkerEspOn = shulkerEspModule != null;
         boolean spawnerEspOn = spawnerEspModule != null;
         boolean blockEspOn = blockEspModule != null;
-        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn) return;
+        if (xray == null && baseFinder == null && !bedEspOn && !holeEspOn && !healthTagsOn && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
         Vec3d camPos = camera.getPos();
 
-        // Use the exact view matrix supplied by WorldRenderer. A translation-only
-        // matrix drops camera rotation and makes ESP appear only in some view directions.
-        Matrix4f mat = worldViewMatrix == null ? new Matrix4f().translation(
-            (float) -camPos.x, (float) -camPos.y, (float) -camPos.z) : new Matrix4f(worldViewMatrix);
+        // WorldRenderer supplies the camera rotation matrix; translate world-space
+        // coordinates by the inverse camera position before submitting the ESP vertices.
+        Matrix4f mat = worldViewMatrix == null ? new Matrix4f() : new Matrix4f(worldViewMatrix);
+        mat.translate((float)-camPos.x, (float)-camPos.y, (float)-camPos.z);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn || chestEspOn || shulkerEspOn || spawnerEspOn;
+        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || bedEspOn || holeEspOn || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn || chestEspOn || shulkerEspOn || spawnerEspOn;
         if (disableDepth) {
             RenderSystem.disableDepthTest();
         } else {
@@ -177,6 +194,19 @@ public class AbyssEspRenderer {
             }
         }
 
+        if (holeEspOn) {
+            BufferBuilder holeLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+            for (BlockPos pos : holeEspModule.getFoundHoles()) {
+                int color = holeEspModule.getHoleColor(pos);
+                float red = ((color >> 16) & 255) / 255.0f;
+                float green = ((color >> 8) & 255) / 255.0f;
+                float blue = (color & 255) / 255.0f;
+                addBoxLines(holeLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                    pos.getX() + 1.0f, pos.getY() + 1.95f, pos.getZ() + 1.0f, red, green, blue, 1.0f);
+            }
+            try { BufferRenderer.drawWithGlobalProgram(holeLines.end()); } catch (Exception ignored) {}
+        }
+
         if (baseFinder != null) {
             List<BlockPos> baseBlocks = baseFinder.getFoundBlocks();
             if (baseBlocks != null && !baseBlocks.isEmpty()) {
@@ -198,7 +228,7 @@ public class AbyssEspRenderer {
             }
         }
 
-        if (playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn) {
+        if (playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn || healthTagsOn) {
             RenderSystem.lineWidth(1.8f);
             BufferBuilder lines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
@@ -284,16 +314,28 @@ public class AbyssEspRenderer {
                     }
                 }
             }
+                if (e instanceof LivingEntity living && shouldDrawHealthLabel(
+                        e, mc, playerEspModule, mobEspModule, healthTagsModule)) {
+                    String label = String.format(Locale.ROOT, "%.1f", living.getHealth());
+                    if (healthTagsOn && boolSetting(healthTagsModule, "ShowAbsorption", true)
+                            && living.getAbsorptionAmount() > 0.0f) {
+                        label += " +" + String.format(Locale.ROOT, "%.1f", living.getAbsorptionAmount());
+                    }
+                    drawWorldLabel(mc, camera, camPos, e, label, 0xFFFFFFFF);
+                }
+            }
             try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
+            mc.getBufferBuilders().getEntityVertexConsumers().draw();
         }
 
-        if (chestEspOn || shulkerEspOn || spawnerEspOn) {
+        if (chestEspOn || shulkerEspOn || spawnerEspOn || bedEspOn) {
             int cx = mc.player.getChunkPos().x;
             int cz = mc.player.getChunkPos().z;
             int scanRange = 64;
             if (chestEspOn) scanRange = Math.max(scanRange, numberSetting(chestEspModule, "ChestRange", 48));
             if (shulkerEspOn) scanRange = Math.max(scanRange, numberSetting(shulkerEspModule, "ShulkerRange", 48));
             if (spawnerEspOn) scanRange = Math.max(scanRange, numberSetting(spawnerEspModule, "SpawnerRange", 48));
+            if (bedEspOn) scanRange = Math.max(scanRange, numberSetting(bedEspModule, "BedRange", 48));
             int chunkRadius = Math.max(1, Math.min(4, (scanRange + 15) / 16));
             BufferBuilder blockLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
             for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
@@ -349,6 +391,26 @@ public class AbyssEspRenderer {
                     }
                 }
             }
+            if (bedEspOn) {
+                int bedRange = Math.min(numberSetting(bedEspModule, "BedRange", 48),
+                                        numberSetting(bedEspModule, "MaxBedDist", 64));
+                for (BlockPos pos : bedEspModule.getFoundBeds()) {
+                    if (!mc.world.getBlockState(pos).isIn(BlockTags.BEDS)) continue;
+                    double distance = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                    if (distance > (double)bedRange * bedRange) continue;
+                    addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1.0f, pos.getY() + 0.6f, pos.getZ() + 1.0f, 0.95f, 0.20f, 0.45f, 1.0f);
+                    if (bedEspModule.tracersToBed()) {
+                        addLine(blockLines, mat, (float)rayOrigin.x, (float)rayOrigin.y, (float)rayOrigin.z,
+                            pos.getX() + 0.5f, pos.getY() + 0.3f, pos.getZ() + 0.5f, 0.95f, 0.20f, 0.45f, 0.9f);
+                    }
+                    if (bedEspModule.showDistance()) {
+                        drawWorldPositionLabel(mc, camera, camPos,
+                            new Vec3d(pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5),
+                            "Bed " + (int)Math.sqrt(distance) + "m", 0xFFFF88AA);
+                    }
+                }
+            }
             try { BufferRenderer.drawWithGlobalProgram(blockLines.end()); } catch (Exception ignored) {}
         }
 
@@ -356,6 +418,38 @@ public class AbyssEspRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    private static boolean shouldDrawHealthLabel(Entity entity, MinecraftClient mc,
+            PlayerESP playerEsp, MobESP mobEsp, HealthTags healthTags) {
+        if (healthTags != null && entity instanceof PlayerEntity
+                && boolSetting(healthTags, "ShowHearts", true)
+                && mc.player.squaredDistanceTo(entity) <= 128.0 * 128.0) return true;
+        if (entity instanceof PlayerEntity && playerEsp != null
+                && boolSetting(playerEsp, "ShowHealth", true)
+                && mc.player.squaredDistanceTo(entity) <= 96.0 * 96.0) return true;
+        return (entity instanceof HostileEntity || entity instanceof PassiveEntity)
+            && mobEsp != null && boolSetting(mobEsp, "ShowHealth", true)
+            && mc.player.squaredDistanceTo(entity) <= Math.pow(Math.min(
+                numberSetting(mobEsp, "MobRange", 96), numberSetting(mobEsp, "MaxMobDist", 128)), 2);
+    }
+
+    private static void drawWorldLabel(MinecraftClient mc, Camera camera, Vec3d cameraPos,
+                                       Entity entity, String text, int color) {
+        drawWorldPositionLabel(mc, camera, cameraPos,
+            new Vec3d(entity.getX(), entity.getY() + entity.getHeight() + 0.35, entity.getZ()), text, color);
+    }
+
+    private static void drawWorldPositionLabel(MinecraftClient mc, Camera camera, Vec3d cameraPos,
+                                               Vec3d worldPos, String text, int color) {
+        MatrixStack matrices = new MatrixStack();
+        matrices.translate(worldPos.x - cameraPos.x, worldPos.y - cameraPos.y, worldPos.z - cameraPos.z);
+        matrices.multiply(camera.getRotation());
+        matrices.scale(-0.025f, -0.025f, 0.025f);
+        matrices.translate(-mc.textRenderer.getWidth(text) / 2.0f, 0.0f, 0.0f);
+        VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        mc.textRenderer.draw(text, 0.0f, 0.0f, color, true, matrices.peek().getPositionMatrix(),
+            consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0, 0xF000F0);
     }
 
     private static Box interpolatedBox(Entity entity, float tickDelta) {

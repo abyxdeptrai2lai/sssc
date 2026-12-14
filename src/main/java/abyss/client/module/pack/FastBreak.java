@@ -6,15 +6,15 @@ import abyss.client.module.ModuleManager;
 import abyss.client.ui.Setting;
 
 public class FastBreak extends Module {
-    private final Setting breakSpeed = addAndReturn(Setting.number("BreakSpeed%", 120, 100, 250, 10));
-    private final Setting breakType = addAndReturn(Setting.mode("BreakType", java.util.List.of("SpeedMine", "PacketMine", "Instant"), 2));
-    private final Setting speedMultiplier = addAndReturn(Setting.number("SpeedMultiplierPct", 135, 100, 250, 5));
+    private final Setting breakType = addAndReturn(Setting.mode(
+        "BreakMode", java.util.List.of("SpeedMine", "PacketMine", "Instant"), 0));
+    private final Setting breakMultiplier = addAndReturn(Setting.number("BreakMultiplier", 1.0, 1.0, 3.0, 0.1));
     private final Setting removeCooldown = addAndReturn(Setting.bool("RemoveBreakCooldown", true));
     private final Setting crystalSupport = addAndReturn(Setting.bool("CrystalSupport", true));
 
     public FastBreak() {
         super("FastBreak", "FastBreak (SURVIVAL)", Category.SURVIVAL);
-        setVietnamese("Phá block nhanh", "Tăng tốc độ đào block");
+        setVietnamese("Phá block nhanh", "Thanh kéo tốc độ đào từ x1 đến x3");
     }
 
     private Setting addAndReturn(Setting setting) {
@@ -38,18 +38,14 @@ public class FastBreak extends Module {
         FastBreak fastBreak = activeModule();
         if (fastBreak == null || vanillaDelta <= 0.0f) return vanillaDelta;
 
-        String mode = fastBreak.breakType.getMode();
-        if ("Instant".equalsIgnoreCase(mode) || "PacketMine".equalsIgnoreCase(mode)) return 1.0f;
+        if ("Instant".equalsIgnoreCase(fastBreak.breakType.getMode())) return 1.0f;
 
-        float multiplier = fastBreak.speedMultiplier.getValue() / 100.0f;
-        if (fastBreak.breakSpeed.getValue() > 100) {
-            multiplier = Math.max(multiplier, fastBreak.breakSpeed.getValue() / 100.0f);
-        }
+        float multiplier = (float) fastBreak.breakMultiplier.getDoubleValue();
         return Math.min(1.0f, vanillaDelta * Math.max(1.0f, multiplier));
     }
 
     @Override
     public void onTick() {
-        // Mining speed is applied by the BlockState and interaction-manager mixins.
+        // The block-breaking mixins apply the selected multiplier to vanilla mining progress.
     }
 }

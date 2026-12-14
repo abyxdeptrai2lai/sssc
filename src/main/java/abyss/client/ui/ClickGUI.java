@@ -80,6 +80,7 @@ public class ClickGUI extends Screen {
     private String numberBuffer = "";
     private String search = "";
     private boolean searchFocused;
+    private Setting draggingSlider;
     private int moduleScroll;
     private int settingsScroll;
     private final List<Module> visible = new ArrayList<>();
@@ -355,6 +356,21 @@ public class ClickGUI extends Screen {
             String label = ViSettingTranslator.translate(setting.getName());
             c.drawTextWithShadow(textRenderer, label, settingsX + 12, y + 6, TEXT);
 
+            if (isFastBreakMultiplier(setting)) {
+                int sx = fastBreakSliderStart();
+                int ex = fastBreakSliderEnd();
+                double min = setting.getMinValue();
+                double max = setting.getMaxValue();
+                double ratio = max <= min ? 0.0 : (setting.getDoubleValue() - min) / (max - min);
+                int thumb = sx + (int)Math.round((ex - sx) * Math.max(0.0, Math.min(1.0, ratio)));
+                c.fill(sx, y + 9, ex, y + 13, OFF);
+                c.fill(sx, y + 9, thumb, y + 13, ACCENT);
+                fillRound(c, thumb - 3, y + 6, 7, 10, ACCENT_2, 4);
+                String multiplier = "x" + setting.formatValue();
+                int mw = textRenderer.getWidth(multiplier);
+                c.drawTextWithShadow(textRenderer, multiplier, settingsX + settingsW - mw - 10, y - 1, 0xFFFFD479);
+                continue;
+            }
             String value = editing == setting ? numberBuffer + "_" : setting.formatValue();
             int valueWidth = textRenderer.getWidth(value);
             c.drawTextWithShadow(textRenderer, value,
@@ -368,6 +384,26 @@ public class ClickGUI extends Screen {
         } else {
             c.drawTextWithShadow(textRenderer, "Chuột trái: đổi giá trị", settingsX + 12, gridBottom - 18, MUTED);
         }
+    }
+
+    private boolean isFastBreakMultiplier(Setting setting) {
+        return selected != null
+            && selected.getName().equalsIgnoreCase("FastBreak")
+            && setting != null
+            && setting.getName().equalsIgnoreCase("BreakMultiplier")
+            && setting.getType() == Setting.Type.NUMBER;
+    }
+
+    private int fastBreakSliderStart() { return settingsX + 100; }
+    private int fastBreakSliderEnd() { return settingsX + settingsW - 38; }
+
+    private void updateFastBreakSlider(Setting setting, double mouseX) {
+        int start = fastBreakSliderStart();
+        int end = fastBreakSliderEnd();
+        double range = Math.max(1, end - start);
+        double amount = Math.max(0.0, Math.min(1.0, (mouseX - start) / range));
+        setting.setDoubleValue(setting.getMinValue() + (setting.getMaxValue() - setting.getMinValue()) * amount);
+        ClientConfig.save();
     }
 
     private Module moduleAt(double mouseX, double mouseY) {
@@ -443,9 +479,15 @@ public class ClickGUI extends Screen {
             List<Setting> settings = selected.getSettings();
             if (index >= 0 && index < settings.size()) {
                 Setting setting = settings.get(index);
+                if (button == 0 && isFastBreakMultiplier(setting)) {
+                    editing = null;
+                    draggingSlider = setting;
+                    updateFastBreakSlider(setting, mouseX);
+                    return true;
+                }
                 if (button == 1 && setting.getType() == Setting.Type.NUMBER) {
                     editing = setting;
-                    numberBuffer = Integer.toString(setting.getValue());
+                    numberBuffer = setting.formatValue();
                     return true;
                 }
                 if (button == 0) {
@@ -505,7 +547,7 @@ public class ClickGUI extends Screen {
         if (editing != null) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 try {
-                    if (!numberBuffer.isBlank() && !numberBuffer.equals("-") && !numberBuffer.equals(".") && !numberBuffer.equals(",")) editing.setValue((int)Math.round(Double.parseDouble(numberBuffer.replace(',', '.'))));
+                    if (!numberBuffer.isBlank() && !numberBuffer.equals("-") && !numberBuffer.equals(".") && !numberBuffer.equals(",")) editing.setDoubleValue(Double.parseDouble(numberBuffer.replace(',', '.')));
                 } catch (NumberFormatException ignored) { }
                 editing = null;
                 ClientConfig.save();
@@ -552,6 +594,25 @@ public class ClickGUI extends Screen {
             return true;
         }
         return super.charTyped(chr, modifiers);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (draggingSlider != null && button == 0) {
+            updateFastBreakSlider(draggingSlider, mouseX);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (draggingSlider != null) {
+            draggingSlider = null;
+            ClientConfig.save();
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

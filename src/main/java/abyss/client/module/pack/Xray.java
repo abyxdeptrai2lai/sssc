@@ -16,11 +16,7 @@ import net.minecraft.util.math.BlockPos;
 /** Incremental Xray scan; block lookups are spread across client ticks. */
 public class Xray extends Module {
     private static volatile Xray INSTANCE;
-    private static final int RADIUS_XZ = 16;
-    private static final int RADIUS_Y = 16;
-    private static final int MAX_ORES = 450;
-    private static final int CHECKS_PER_TICK = 400;
-    private static final long SCAN_INTERVAL_MS = 1800L;
+    private static final long SCAN_INTERVAL_MS = 1500L;
 
     public boolean throughWalls = true;
     public boolean tracerLines = false;
@@ -60,6 +56,11 @@ public class Xray extends Module {
     private final Setting quartzAndDebrisSetting = addAndReturn(Setting.bool("QuartzAndDebris", true));
     private final Setting chestsSetting = addAndReturn(Setting.bool("Chests", true));
     private final Setting spawnersSetting = addAndReturn(Setting.bool("Spawners", true));
+    private final Setting scanRadiusSetting = addAndReturn(Setting.number("ScanRadius", 32, 16, 64, 8));
+    private final Setting scanHeightSetting = addAndReturn(Setting.number("ScanHeight", 24, 16, 64, 8));
+    private final Setting maxOresSetting = addAndReturn(Setting.number("MaxOres", 1500, 450, 5000, 250));
+    private final Setting checksPerTickSetting = addAndReturn(Setting.number("ChecksPerTick", 1000, 400, 3000, 200));
+    private int lastFilterSignature = Integer.MIN_VALUE;
 
     public Xray() {
         super("Xray", "Xray with per-ore filters, chest and spawner visibility", Category.ESP);
@@ -100,6 +101,23 @@ public class Xray extends Module {
             || block == Blocks.REDSTONE_ORE || block == Blocks.DEEPSLATE_REDSTONE_ORE
             || block == Blocks.COPPER_ORE || block == Blocks.DEEPSLATE_COPPER_ORE
             || block == Blocks.NETHER_QUARTZ_ORE || block == Blocks.ANCIENT_DEBRIS;
+    }
+
+    private int filterSignature() {
+        int bits = 0;
+        if (throughWalls) bits |= 1;
+        if (coalOre) bits |= 1 << 1;
+        if (iron) bits |= 1 << 2;
+        if (gold) bits |= 1 << 3;
+        if (diamond) bits |= 1 << 4;
+        if (emerald) bits |= 1 << 5;
+        if (lapis) bits |= 1 << 6;
+        if (redstone) bits |= 1 << 7;
+        if (copperOre) bits |= 1 << 8;
+        if (quartzAndDebris) bits |= 1 << 9;
+        if (chests) bits |= 1 << 10;
+        if (spawners) bits |= 1 << 11;
+        return bits;
     }
 
     private void syncFieldsFromSettings() {
@@ -198,6 +216,12 @@ public class Xray extends Module {
         if (!isEnabled()) return;
         syncFieldsFromSettings();
         syncFromFields();
+        int filterSignature = filterSignature();
+        if (filterSignature != lastFilterSignature) {
+            lastFilterSignature = filterSignature;
+            scanRequested = true;
+            refreshChunkMeshes();
+        }
 
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || mc.world == null) {
@@ -218,12 +242,14 @@ public class Xray extends Module {
 
     private void beginScan(MinecraftClient mc, BlockPos origin, long now) {
         lastOrigin = origin.toImmutable();
-        minX = origin.getX() - RADIUS_XZ;
-        maxX = origin.getX() + RADIUS_XZ;
-        minY = Math.max(mc.world.getBottomY(), origin.getY() - RADIUS_Y);
-        maxY = Math.min(mc.world.getTopY() - 1, origin.getY() + RADIUS_Y);
-        minZ = origin.getZ() - RADIUS_XZ;
-        maxZ = origin.getZ() + RADIUS_XZ;
+        int horizontalRadius = scanRadiusSetting.getValue();
+        int verticalRadius = scanHeightSetting.getValue();
+        minX = origin.getX() - horizontalRadius;
+        maxX = origin.getX() + horizontalRadius;
+        minY = Math.max(mc.world.getBottomY(), origin.getY() - verticalRadius);
+        maxY = Math.min(mc.world.getTopY() - 1, origin.getY() + verticalRadius);
+        minZ = origin.getZ() - horizontalRadius;
+        maxZ = origin.getZ() + horizontalRadius;
         scanX = minX;
         scanY = minY;
         scanZ = minZ;
@@ -242,12 +268,12 @@ public class Xray extends Module {
 
         BlockPos.Mutable pos = new BlockPos.Mutable();
         int checked = 0;
-        while (scanActive && checked < CHECKS_PER_TICK) {
+        while (scanActive && checked < checksPerTickSetting.getValue()) {
             pos.set(scanX, scanY, scanZ);
             Block block = mc.world.getBlockState(pos).getBlock();
             if (isTargetOre(block)) {
                 scanResults.add(pos.toImmutable());
-                if (scanResults.size() >= MAX_ORES) scanActive = false;
+                if (scanResults.size() >= maxOresSetting.getValue()) scanActive = false;
             }
             advanceCursor();
             checked++;

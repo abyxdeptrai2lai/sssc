@@ -10,6 +10,7 @@
   ],
   "client": [
     "AbyssHudMixin",
+    "EntityHitboxExpandMixin",
     "XrayWorldRenderMixin",
     "BlockRenderManagerMixin",
     "ZoomFovMixin",
