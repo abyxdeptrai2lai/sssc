@@ -334,7 +334,8 @@ public final class AbyssModuleRuntime {
 
     private static void autoTool(MinecraftClient mc, Module m) {
         if (!mc.options.attackKey.isPressed() || !(mc.crosshairTarget instanceof BlockHitResult hit)) {
-            if (settingBool(m, "SwitchBack", true) && autoToolPrevious >= 0) restoreAutoTool(mc);
+            if ((settingBool(m, "SwitchBack", true) || settingBool(m, "SwitchBackAfterBreak", true))
+                    && autoToolPrevious >= 0) restoreAutoTool(mc);
             return;
         }
         selectBestTool(mc, mc.world.getBlockState(hit.getBlockPos()));
@@ -362,6 +363,12 @@ public final class AbyssModuleRuntime {
         for (int i = 0; i < 9; i++) {
             ItemStack stack = mc.player.getInventory().getStack(i);
             float speed = stack.getMiningSpeedMultiplier(state);
+            Module autoToolModule = find(ModuleManager.getInstance(), "AutoTool");
+            if (autoToolModule != null && settingBool(autoToolModule, "AntiBreakSave", true)
+                    && stack.getMaxDamage() > 0) {
+                int remaining = stack.getMaxDamage() - stack.getDamage();
+                if (remaining <= settingNumber(autoToolModule, "SaveDurability", 10)) speed = 0.0f;
+            }
             if (speed > bestSpeed) {
                 bestSpeed = speed;
                 bestSlot = i;
@@ -407,7 +414,9 @@ public final class AbyssModuleRuntime {
             return;
         }
         int threshold = settingNumber(m, "RefillThreshold", settingNumber(m, "RefillAt", 8));
-        for (int hotbar = 0; hotbar < 9; hotbar++) {
+        int startHotbar = settingBool(m, "HotbarOnly", false) ? mc.player.getInventory().selectedSlot : 0;
+        int endHotbar = settingBool(m, "HotbarOnly", false) ? startHotbar + 1 : 9;
+        for (int hotbar = startHotbar; hotbar < endHotbar; hotbar++) {
             ItemStack current = mc.player.getInventory().getStack(hotbar);
             if (current.isEmpty() || current.getCount() > threshold || !isRefillable(m, current)) continue;
             for (int slot = 9; slot < 36; slot++) {

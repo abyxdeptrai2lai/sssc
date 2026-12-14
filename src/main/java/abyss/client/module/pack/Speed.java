@@ -32,7 +32,7 @@ public class Speed extends Module {
     public void onTick() {
         if (mc == null || mc.player == null || mc.world == null) return;
         boolean moving = mc.player.forwardSpeed != 0 || mc.player.sidewaysSpeed != 0;
-        if (!moving || mc.player.isSneaking()) return;
+        if (!moving) return;
         Setting inWater = getSetting("InWater");
         if ((mc.player.isTouchingWater() || mc.player.isSubmergedInWater())
                 && (inWater == null || !inWater.isEnabled())) return;
