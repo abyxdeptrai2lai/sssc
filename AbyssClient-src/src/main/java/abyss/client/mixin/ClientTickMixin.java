@@ -1,6 +1,5 @@
 package abyss.client.mixin;
 
-import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
 import net.minecraft.client.MinecraftClient;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,10 +16,8 @@ public class ClientTickMixin {
             return;
         }
 
-        for (Module mod : ModuleManager.getInstance().getModules()) {
-            if (mod.isEnabled()) {
-                mod.onTick();
-            }
-        }
+        // Keep one centralized tick path. ModuleManager isolates module exceptions
+        // so a broken optional module cannot prevent the remaining modules ticking.
+        ModuleManager.getInstance().tickEnabledModules();
     }
 }
