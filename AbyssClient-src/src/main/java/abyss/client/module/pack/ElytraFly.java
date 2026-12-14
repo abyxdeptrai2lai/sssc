@@ -4,19 +4,17 @@ import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 import net.minecraft.util.math.Vec3d;
+import java.util.List;
 
 public class ElytraFly extends Module {
-    private final Setting s0 = addAndReturn(Setting.number("GlideSpeed", 2, 1, 8, 1));
-    private final Setting s1 = addAndReturn(Setting.bool("AutoBoost", true));
-    private final Setting flyStyle = addAndReturn(Setting.mode("FlyStyle", java.util.List.of("Control", "Boost", "Packet"), 0));
+    private final Setting glideSpeed = addAndReturn(Setting.number("GlideSpeed", 2, 1, 8, 1));
+    private final Setting autoBoost = addAndReturn(Setting.bool("AutoBoost", true));
+    private final Setting flyStyle = addAndReturn(Setting.mode("FlyStyle", List.of("Control", "Boost"), 0));
     private final Setting cruiseSpeed = addAndReturn(Setting.number("CruiseSpeed", 2, 1, 10, 1));
     private final Setting verticalClimb = addAndReturn(Setting.number("VerticalClimb", 2, 1, 8, 1));
-    private final Setting autoTakeoff = addAndReturn(Setting.bool("AutoTakeoff", true));
-    private final Setting autoFirework = addAndReturn(Setting.bool("AutoFirework", false));
-    private final Setting fireworkDelay = addAndReturn(Setting.number("FireworkDelaySec", 3, 1, 10, 1));
 
     public ElytraFly() {
-        super("ElytraFly", "ElytraFly (SURVIVAL)", Category.SURVIVAL);
+        super("ElytraFly", "Controls horizontal and vertical speed while gliding", Category.SURVIVAL);
         setVietnamese("Bay cánh Elytra", "Điều khiển hướng bay và tốc độ khi đang lượn Elytra");
     }
 
@@ -40,7 +38,10 @@ public class ElytraFly extends Module {
         if (length > 1.0) { x /= length; z /= length; }
 
         double speed = cruiseSpeed.getValue() / 10.0;
-        if (cruiseSpeed.getValue() == 2 && s0.getValue() != 2) speed = s0.getValue() / 10.0;
+        if (cruiseSpeed.getValue() == 2 && glideSpeed.getValue() != 2) speed = glideSpeed.getValue() / 10.0;
+        if (autoBoost.isEnabled()) speed *= 1.25;
+        if (flyStyle.getModeIndex() == 1) speed *= 1.5;
+
         double y = mc.player.getVelocity().y;
         if (mc.options.jumpKey.isPressed()) y = verticalClimb.getValue() / 20.0;
         else if (mc.options.sneakKey.isPressed()) y = -verticalClimb.getValue() / 20.0;
