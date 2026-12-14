@@ -1,6 +1,8 @@
 package abyss.client.render;
 
 import abyss.client.module.Module;
+import abyss.client.module.pack.TotemPopCount;
+import abyss.client.ui.ClickGUI;
 import abyss.client.module.ModuleManager;
 import abyss.client.ui.Setting;
 import java.util.ArrayList;
@@ -35,17 +37,25 @@ public final class AbyssHudRenderer {
             String coords = String.format(java.util.Locale.ROOT, "XYZ %.1f / %.1f / %.1f",
                 mc.player.getX(), mc.player.getY(), mc.player.getZ());
             context.drawText(mc.textRenderer, coords, 6, mc.getWindow().getScaledHeight() - 14, 0xFFE8E8E8, true);
+            if (settingBool(waypoints, "AutoDeathWaypoint", true)) {
+                net.minecraft.util.math.Vec3d death = AbyssModuleRuntime.getDeathWaypoint();
+                if (death != null) {
+                    String marker = String.format(java.util.Locale.ROOT, "Death %.1f / %.1f / %.1f", death.x, death.y, death.z);
+                    context.drawText(mc.textRenderer, marker, 6, mc.getWindow().getScaledHeight() - 26, 0xFFFFAA55, true);
+                }
+            }
         }
     }
 
     private static void renderArmor(DrawContext context, MinecraftClient mc, Module module) {
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        boolean vertical = "Vertical".equalsIgnoreCase(settingMode(module, "Orientation", "Horizontal"));
         int x = 8;
         int y = 28;
         for (EquipmentSlot slot : slots) {
             ItemStack stack = mc.player.getEquippedStack(slot);
             if (stack.isEmpty()) {
-                x += 22;
+                if (vertical) y += 38; else x += 22;
                 continue;
             }
             context.drawItem(stack, x, y);
@@ -54,7 +64,7 @@ public final class AbyssHudRenderer {
                 int color = remaining <= 20 ? 0xFFFF5555 : 0xFF55FF55;
                 context.drawText(mc.textRenderer, remaining + "%", x - 1, y + 18, color, true);
             }
-            x += 22;
+            if (vertical) y += 38; else x += 22;
         }
     }
 
@@ -75,6 +85,10 @@ public final class AbyssHudRenderer {
         for (Module active : enabled) {
             String text = displayName(active, module);
             if (settingBool(module, "ShowCategory", false)) text += " [" + active.getCategory().name() + "]";
+            if (settingBool(module, "ShowKeybinds", true)) {
+                int key = ClickGUI.getKeybindFor(active.getName());
+                if (key > 0) text += " [" + key + "]";
+            }
             int x = screenWidth - mc.textRenderer.getWidth(text) - 8;
             context.drawText(mc.textRenderer, text, x, y, 0xFFFF66CC, true);
             y += 11;
@@ -93,11 +107,22 @@ public final class AbyssHudRenderer {
         String name = target.getName().getString();
         String health = String.format(java.util.Locale.ROOT, "%.1f / %.1f HP", target.getHealth(), target.getMaxHealth());
         String distance = String.format(java.util.Locale.ROOT, "%.1f m", mc.player.distanceTo(target));
-        int width = Math.max(mc.textRenderer.getWidth(name), Math.max(mc.textRenderer.getWidth(health), mc.textRenderer.getWidth(distance))) + 14;
-        context.fill(x - 5, y - 5, x + width, y + 47, 0xAA101018);
+        String pops = "";
+        if (settingBool(module, "ShowPops", true)) {
+            for (Module candidate : ModuleManager.getInstance().getModules()) {
+                if (candidate instanceof TotemPopCount counter) {
+                    pops = "Pops: " + counter.getPopCount(target.getUuid());
+                    break;
+                }
+            }
+        }
+        int width = Math.max(mc.textRenderer.getWidth(name), Math.max(mc.textRenderer.getWidth(health),
+            Math.max(mc.textRenderer.getWidth(distance), mc.textRenderer.getWidth(pops)))) + 14;
+        context.fill(x - 5, y - 5, x + width, y + 59, 0xAA101018);
         context.drawText(mc.textRenderer, name, x, y, 0xFFFFFFFF, true);
         if (settingBool(module, "ShowHealthBar", true)) context.drawText(mc.textRenderer, health, x, y + 12, 0xFF55FF55, true);
         if (settingBool(module, "ShowDistance", true)) context.drawText(mc.textRenderer, distance, x, y + 24, 0xFFCCCCCC, true);
+        if (!pops.isEmpty()) context.drawText(mc.textRenderer, pops, x, y + 36, 0xFFFFCC55, true);
         if (settingBool(module, "ShowArmor", true) && target instanceof PlayerEntity player) {
             int iconX = x;
             for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
@@ -115,6 +140,11 @@ public final class AbyssHudRenderer {
             if (module != null && module.getName().equalsIgnoreCase(name)) return module;
         }
         return null;
+    }
+
+    private static String settingMode(Module module, String key, String fallback) {
+        Setting setting = module == null ? null : module.getSetting(key);
+        return setting == null ? fallback : setting.getMode();
     }
 
     private static boolean settingBool(Module module, String key, boolean fallback) {

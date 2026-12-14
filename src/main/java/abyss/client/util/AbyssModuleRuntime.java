@@ -38,13 +38,25 @@ public final class AbyssModuleRuntime {
     private static int autoSwordSelected = -1;
     private static boolean pressedSneak;
     private static boolean pressedShield;
+    private static Vec3d lastKnownPosition;
+    private static Vec3d deathWaypoint;
+    private static boolean recordedDeath;
 
     private AbyssModuleRuntime() {}
+
+    public static Vec3d getDeathWaypoint() { return deathWaypoint; }
 
     public static void tick() {
         MinecraftClient mc = MinecraftClient.getInstance();
         ModuleManager manager = ModuleManager.getInstance();
         if (mc == null || manager == null || mc.player == null || mc.world == null) return;
+        if (mc.player.isAlive()) {
+            lastKnownPosition = mc.player.getPos();
+            recordedDeath = false;
+        } else if (!recordedDeath && lastKnownPosition != null) {
+            deathWaypoint = lastKnownPosition;
+            recordedDeath = true;
+        }
         for (Module module : manager.getModules()) {
             if (module == null || !module.isEnabled()) continue;
             switch (module.getName()) {
