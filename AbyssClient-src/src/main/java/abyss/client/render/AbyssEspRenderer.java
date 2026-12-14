@@ -23,6 +23,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Camera;
@@ -30,6 +31,7 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
@@ -359,6 +361,19 @@ public class AbyssEspRenderer {
                     Box b = interpolatedBox(e, tickDelta).expand(0.04);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 1.0f, 1.0f, 1.0f, 0.95f);
+
+                    boolean showItemName = boolSetting(itemEspModule, "ShowItemNames", true);
+                    boolean showStackCount = boolSetting(itemEspModule, "ShowCount", true)
+                        && boolSetting(itemEspModule, "ShowStackCount", true);
+                    String itemLabel = showItemName ? item.getStack().getName().getString() : "";
+                    if (showStackCount) {
+                        String count = "x" + item.getStack().getCount();
+                        itemLabel = itemLabel.isEmpty() ? count : itemLabel + " " + count;
+                    }
+                    if (!itemLabel.isBlank()) {
+                        Vec3d labelPos = new Vec3d(b.getCenter().x, b.maxY + 0.22, b.getCenter().z);
+                        drawWorldLabel(mc, camera, labelPos, itemLabel, 0xFFFFFFFF);
+                    }
                 }
 
                 if (tracersOn) {
@@ -433,10 +448,18 @@ public class AbyssEspRenderer {
                 if (show) {
                     addBoxLines(specialLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                         pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, r, g, b, 1.0f);
-                    if (bedEspOn && mc.world.getBlockState(pos).isIn(BlockTags.BEDS)
-                            && boolSetting(bedEspModule, "TracersToBed", false)) {
-                        addLine(specialLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                            pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, r, g, b, 0.9f);
+                    if (bedEspOn && mc.world.getBlockState(pos).isIn(BlockTags.BEDS)) {
+                        if (boolSetting(bedEspModule, "TracersToBed", false)) {
+                            addLine(specialLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                                pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, r, g, b, 0.9f);
+                        }
+                        if (boolSetting(bedEspModule, "ShowDistance", true)) {
+                            String distanceLabel = String.format(java.util.Locale.ROOT,
+                                "%.1fm", Math.sqrt(distanceSq));
+                            drawWorldLabel(mc, camera,
+                                new Vec3d(pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5),
+                                distanceLabel, 0xFFFFAACC);
+                        }
                     }
                     rendered++;
                 }
@@ -558,6 +581,15 @@ public class AbyssEspRenderer {
                         addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                             pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
                             rgb[0], rgb[1], rgb[2], 1.0f);
+                        if (shulkerEspOn && boolSetting(shulkerEspModule, "ShowContents", true)
+                                && be instanceof ShulkerBoxBlockEntity shulker) {
+                            String contents = getShulkerContentsLabel(shulker);
+                            if (!contents.isBlank()) {
+                                drawWorldLabel(mc, camera,
+                                    new Vec3d(pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5),
+                                    contents, 0xFFFFFFFF);
+                            }
+                        }
                         if ((shulkerModuleAllows && boolSetting(shulkerEspModule, "TracersToShulker", false))
                                 || (chestAllowsShulker && boolSetting(chestEspModule, "Tracers", false))) {
                             addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
@@ -576,6 +608,14 @@ public class AbyssEspRenderer {
                         addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                             pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
                             1.0f, 0.35f, 0.15f, 0.9f);
+                    }
+                    if (boolSetting(spawnerEspModule, "ShowSpawnerType", true)
+                            && be instanceof MobSpawnerBlockEntity spawner) {
+                        Entity preview = spawner.getLogic().getRenderedEntity(mc.world, pos);
+                        String spawnName = preview == null ? "Spawner" : preview.getName().getString();
+                        drawWorldLabel(mc, camera,
+                            new Vec3d(pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5),
+                            spawnName, 0xFFFFA36B);
                     }
                 }
             }
@@ -657,6 +697,46 @@ public class AbyssEspRenderer {
             visitedChunks++;
         }
         return cachedBlockEntityPositions;
+    }
+
+    private static String getShulkerContentsLabel(ShulkerBoxBlockEntity shulker) {
+        if (shulker == null || shulker.isEmpty()) return "";
+        StringBuilder label = new StringBuilder("Shulker: ");
+        int shown = 0;
+        for (int i = 0; i < shulker.size() && shown < 3; i++) {
+            net.minecraft.item.ItemStack stack = shulker.getStack(i);
+            if (stack.isEmpty()) continue;
+            if (shown > 0) label.append(", ");
+            String itemName = stack.getName().getString();
+            label.append(itemName).append(" x").append(stack.getCount());
+            shown++;
+        }
+        int remaining = 0;
+        for (int i = 0; i < shulker.size(); i++) {
+            if (!shulker.getStack(i).isEmpty()) remaining++;
+        }
+        if (remaining > shown) label.append(" +").append(remaining - shown);
+        return label.toString();
+    }
+
+    private static void drawWorldLabel(MinecraftClient mc, Camera camera,
+            Vec3d worldPosition, String text, int color) {
+        if (mc == null || mc.textRenderer == null || camera == null || text == null || text.isBlank()) return;
+        Vec3d cameraPosition = camera.getPos();
+        MatrixStack matrices = new MatrixStack();
+        matrices.translate(
+            worldPosition.x - cameraPosition.x,
+            worldPosition.y - cameraPosition.y,
+            worldPosition.z - cameraPosition.z);
+        matrices.multiply(camera.getRotation());
+        matrices.scale(-0.025f, -0.025f, 0.025f);
+
+        Matrix4f matrix = matrices.peek().getPositionMatrix();
+        VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        int width = mc.textRenderer.getWidth(text);
+        mc.textRenderer.draw(text, -width / 2.0f, 0.0f, color, true, matrix, consumers,
+            TextRenderer.TextLayerType.SEE_THROUGH, 0x40000000, 15728880);
+        consumers.draw();
     }
 
     private static float[] shulkerRgb(Block block, boolean colorByDye) {
