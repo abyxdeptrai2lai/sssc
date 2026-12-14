@@ -5,6 +5,8 @@ import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.BaseFinder;
 import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
+import abyss.client.module.pack.MobESP;
+import abyss.client.module.pack.ItemESP;
 import abyss.client.module.pack.Tracers;
 import abyss.client.module.pack.Xray;
 import abyss.client.ui.Setting;
@@ -26,6 +28,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -49,6 +52,8 @@ public class AbyssEspRenderer {
         PlayerESP playerEspModule = null;
         CrystalESP crystalEspModule = null;
         Tracers tracersModule = null;
+        MobESP mobEspModule = null;
+        ItemESP itemEspModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
@@ -57,12 +62,16 @@ public class AbyssEspRenderer {
             else if (m instanceof PlayerESP p) playerEspModule = p;
             else if (m instanceof CrystalESP c) crystalEspModule = c;
             else if (m instanceof Tracers t) tracersModule = t;
+            else if (m instanceof MobESP mob) mobEspModule = mob;
+            else if (m instanceof ItemESP item) itemEspModule = item;
         }
 
         boolean playerEspOn = playerEspModule != null;
         boolean crystalEspOn = crystalEspModule != null;
         boolean tracersOn = tracersModule != null;
-        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn) return;
+        boolean mobEspOn = mobEspModule != null;
+        boolean itemEspOn = itemEspModule != null;
+        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -74,7 +83,7 @@ public class AbyssEspRenderer {
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || playerEspOn || crystalEspOn || tracersOn;
+        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn;
         if (disableDepth) {
             RenderSystem.disableDepthTest();
         } else {
@@ -149,7 +158,7 @@ public class AbyssEspRenderer {
             }
         }
 
-        if (playerEspOn || crystalEspOn || tracersOn) {
+        if (playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn) {
             RenderSystem.lineWidth(1.8f);
             BufferBuilder lines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
@@ -166,6 +175,33 @@ public class AbyssEspRenderer {
                     Box b = e.getBoundingBox().expand(0.05);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
+                }
+
+                if (mobEspOn && (e instanceof HostileEntity || e instanceof PassiveEntity)) {
+                    boolean hostileAllowed = e instanceof HostileEntity
+                        && boolSetting(mobEspModule, "HostileMobs", true);
+                    boolean passiveAllowed = e instanceof PassiveEntity
+                        && boolSetting(mobEspModule, "PassiveMobs", false);
+                    boolean hostileOnly = boolSetting(mobEspModule, "HostileOnly", false);
+                    int mobRange = Math.min(numberSetting(mobEspModule, "MobRange", 48),
+                                            numberSetting(mobEspModule, "MaxMobDist", 64));
+                    if ((hostileOnly ? hostileAllowed : hostileAllowed || passiveAllowed)
+                            && mc.player.squaredDistanceTo(e) <= (double) mobRange * mobRange) {
+                        Box b = e.getBoundingBox().expand(0.04);
+                        float red = hostileAllowed ? 1.0f : 0.20f;
+                        float green = hostileAllowed ? 0.20f : 0.95f;
+                        addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                            (float) b.maxX, (float) b.maxY, (float) b.maxZ, red, green, 0.25f, 0.95f);
+                    }
+                }
+
+                if (itemEspOn && e instanceof ItemEntity
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
+                            numberSetting(itemEspModule, "ItemRange", 48),
+                            numberSetting(itemEspModule, "MaxItemDist", 48)), 2)) {
+                    Box b = e.getBoundingBox().expand(0.04);
+                    addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                        (float) b.maxX, (float) b.maxY, (float) b.maxZ, 1.0f, 1.0f, 1.0f, 0.95f);
                 }
 
                 if (tracersOn) {
