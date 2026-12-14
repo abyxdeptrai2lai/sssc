@@ -28,6 +28,10 @@ public class AutoBuff extends Module {
     private int cooldown = 0;
     private int previousSlot = -1;
     private boolean drinking = false;
+    private boolean previousUsePressed;
+    private boolean capturedUseKey;
+    private int swappedInventorySlot = -1;
+    private int swappedHotbarSlot = -1;
 
     public AutoBuff() {
         super("AutoBuff", "Automatically drinks or throws beneficial potions when missing or expiring", Category.SURVIVAL);
@@ -48,7 +52,7 @@ public class AutoBuff extends Module {
                 return;
             }
             drinking = false;
-            mc.options.useKey.setPressed(false);
+            restoreUseKeyState();
             restorePreviousSlot();
             cooldown = 8;
         }
@@ -88,6 +92,8 @@ public class AutoBuff extends Module {
             cooldown = 8;
             restorePreviousSlot();
         } else if (stack.getItem() instanceof PotionItem) {
+            previousUsePressed = mc.options.useKey.isPressed();
+            capturedUseKey = true;
             mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
             mc.options.useKey.setPressed(true);
             drinking = true;
@@ -160,14 +166,31 @@ public class AutoBuff extends Module {
     }
 
     private int findBestHotbarSlotForMove() {
-        if (mc == null || mc.player == null) return 8;
+        if (mc == null || mc.player == null) return -1;
         for (int i = 8; i >= 0; i--) {
             if (mc.player.getInventory().getStack(i).isEmpty()) return i;
         }
         return -1;
     }
 
+    private void restoreUseKeyState() {
+        if (capturedUseKey && mc != null && mc.options != null) {
+            mc.options.useKey.setPressed(previousUsePressed);
+        }
+        capturedUseKey = false;
+    }
+
     private void restorePreviousSlot() {
+        if (mc != null && mc.player != null && mc.interactionManager != null
+                && swappedInventorySlot >= 9 && swappedInventorySlot < 36
+                && swappedHotbarSlot >= 0 && swappedHotbarSlot < 9
+                && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
+                swappedInventorySlot, swappedHotbarSlot, SlotActionType.SWAP, mc.player);
+        }
+        swappedInventorySlot = -1;
+        swappedHotbarSlot = -1;
+
         if (returnSlotSetting.isEnabled() && previousSlot >= 0 && previousSlot < 9 && mc != null && mc.player != null) {
             mc.player.getInventory().selectedSlot = previousSlot;
         }
@@ -177,7 +200,7 @@ public class AutoBuff extends Module {
     @Override
     protected void onDisable() {
         drinking = false;
-        if (mc != null && mc.options != null) mc.options.useKey.setPressed(false);
+        restoreUseKeyState();
         restorePreviousSlot();
     }
 
@@ -185,6 +208,8 @@ public class AutoBuff extends Module {
         if (mc == null || mc.player == null || mc.interactionManager == null) return;
         if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
         int syncId = mc.player.playerScreenHandler.syncId;
+        swappedInventorySlot = invSlot;
+        swappedHotbarSlot = hotbarSlot;
         mc.interactionManager.clickSlot(syncId, invSlot, hotbarSlot, SlotActionType.SWAP, mc.player);
     }
 }
