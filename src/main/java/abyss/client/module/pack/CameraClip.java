@@ -23,7 +23,21 @@ public class CameraClip extends Module {
     }
 
     public static boolean isActive() {
-        return instance != null && instance.isEnabled();
+        return instance != null && instance.isEnabled()
+            && instance.clipF5.isEnabled() && instance.ignoreBlocks();
+    }
+
+    public static float getCameraDistance(float fallback) {
+        if (instance == null) return fallback;
+        double legacy = instance.camDistance.getDoubleValue();
+        Setting alias = instance.getSetting("CameraDistance");
+        double value = legacy != 4.0 || alias == null ? legacy : alias.getDoubleValue();
+        return (float)Math.max(2.0, Math.min(12.0, value));
+    }
+
+    private boolean ignoreBlocks() {
+        Setting setting = getSetting("IgnoreBlocks");
+        return setting == null || setting.isEnabled();
     }
 
     @Override
