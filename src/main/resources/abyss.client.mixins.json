@@ -6,7 +6,8 @@
   "mixins": [
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
-    "ClientPlayerEntityMixin"
+    "ClientPlayerEntityMixin",
+    "PlayerSlowMixin"
   ],
   "client": [
     "AbyssHudMixin",
