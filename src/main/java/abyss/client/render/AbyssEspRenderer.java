@@ -16,6 +16,7 @@ import abyss.client.module.pack.ChestESP;
 import abyss.client.module.pack.ShulkerESP;
 import abyss.client.module.pack.SpawnerESP;
 import abyss.client.module.pack.Tracers;
+import abyss.client.module.pack.Nametags;
 import abyss.client.module.pack.Xray;
 import abyss.client.ui.Setting;
 import net.minecraft.entity.passive.PassiveEntity;
@@ -75,6 +76,7 @@ public class AbyssEspRenderer {
         ShulkerESP shulkerEspModule = null;
         SpawnerESP spawnerEspModule = null;
         BlockESP blockEspModule = null;
+        Nametags nametagsModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
@@ -92,6 +94,7 @@ public class AbyssEspRenderer {
             else if (m instanceof ShulkerESP shulker) shulkerEspModule = shulker;
             else if (m instanceof SpawnerESP spawner) spawnerEspModule = spawner;
             else if (m instanceof BlockESP blockEsp) blockEspModule = blockEsp;
+            else if (m instanceof Nametags tags) nametagsModule = tags;
         }
 
         boolean bedEspOn = bedEspModule != null;
@@ -106,7 +109,8 @@ public class AbyssEspRenderer {
         boolean shulkerEspOn = shulkerEspModule != null;
         boolean spawnerEspOn = spawnerEspModule != null;
         boolean blockEspOn = blockEspModule != null;
-        if (xray == null && baseFinder == null && !bedEspOn && !holeEspOn && !healthTagsOn && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn) return;
+        boolean nametagsOn = nametagsModule != null;
+        if (xray == null && baseFinder == null && !bedEspOn && !holeEspOn && !healthTagsOn && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !nametagsOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -228,7 +232,7 @@ public class AbyssEspRenderer {
             }
         }
 
-        if (playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn || healthTagsOn) {
+        if (playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn || healthTagsOn || nametagsOn) {
             RenderSystem.lineWidth(1.8f);
             BufferBuilder lines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
@@ -256,6 +260,38 @@ public class AbyssEspRenderer {
                             (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z,
                             0.10f, 0.95f, 1.00f, 0.90f);
                     }
+                }
+
+                if (nametagsOn && e instanceof PlayerEntity tagged
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(numberSetting(nametagsModule, "MaxTagDist", 64), 2)) {
+                    StringBuilder label = new StringBuilder(tagged.getName().getString());
+                    if (boolSetting(nametagsModule, "Health", boolSetting(nametagsModule, "ShowHealth", true))) {
+                        label.append("  ").append(String.format(Locale.ROOT, "%.1f❤", tagged.getHealth()));
+                    }
+                    if (boolSetting(nametagsModule, "Distance", boolSetting(nametagsModule, "ShowDistance", true))) {
+                        label.append("  ").append((int)mc.player.distanceTo(tagged)).append("m");
+                    }
+                    if (boolSetting(nametagsModule, "Ping", boolSetting(nametagsModule, "ShowPing", true))
+                            && mc.getNetworkHandler() != null) {
+                        var entry = mc.getNetworkHandler().getPlayerListEntry(tagged.getUuid());
+                        if (entry != null) label.append("  ").append(entry.getLatency()).append("ms");
+                    }
+                    if (boolSetting(nametagsModule, "Gamemode", boolSetting(nametagsModule, "ShowGamemode", false))
+                            && mc.getNetworkHandler() != null) {
+                        var entry = mc.getNetworkHandler().getPlayerListEntry(tagged.getUuid());
+                        if (entry != null) label.append("  ").append(entry.getGameMode().getName());
+                    }
+                    if (boolSetting(nametagsModule, "Items", boolSetting(nametagsModule, "ShowHeldItem", true))) {
+                        String main = tagged.getMainHandStack().isEmpty() ? "" : tagged.getMainHandStack().getName().getString();
+                        String off = tagged.getOffHandStack().isEmpty() ? "" : tagged.getOffHandStack().getName().getString();
+                        if (!main.isEmpty()) label.append("  ").append(main);
+                        if (!off.isEmpty()) label.append(" / ").append(off);
+                    }
+                    float scale = Math.max(0.5f, Math.min(2.0f,
+                        numberSetting(nametagsModule, "NametagScalePct",
+                            numberSetting(nametagsModule, "ScalePct", numberSetting(nametagsModule, "TagScale", 100))) / 100.0f));
+                    drawWorldLabelScaled(mc, camera, camPos, tagged, label.toString(), 0xFFFFFFFF, scale,
+                        boolSetting(nametagsModule, "Background", boolSetting(nametagsModule, "ShowBackground", true)) ? 0x88000000 : 0);
                 }
 
                 if (crystalEspOn && e instanceof EndCrystalEntity
@@ -437,20 +473,32 @@ public class AbyssEspRenderer {
 
     private static void drawWorldLabel(MinecraftClient mc, Camera camera, Vec3d cameraPos,
                                        Entity entity, String text, int color) {
-        drawWorldPositionLabel(mc, camera, cameraPos,
-            new Vec3d(entity.getX(), entity.getY() + entity.getHeight() + 0.35, entity.getZ()), text, color);
+        drawWorldLabelScaled(mc, camera, cameraPos, entity, text, color, 1.0f, 0);
+    }
+
+    private static void drawWorldLabelScaled(MinecraftClient mc, Camera camera, Vec3d cameraPos,
+                                             Entity entity, String text, int color, float scale, int background) {
+        drawWorldPositionLabelScaled(mc, camera, cameraPos,
+            new Vec3d(entity.getX(), entity.getY() + entity.getHeight() + 0.35, entity.getZ()),
+            text, color, scale, background);
     }
 
     private static void drawWorldPositionLabel(MinecraftClient mc, Camera camera, Vec3d cameraPos,
                                                Vec3d worldPos, String text, int color) {
+        drawWorldPositionLabelScaled(mc, camera, cameraPos, worldPos, text, color, 1.0f, 0);
+    }
+
+    private static void drawWorldPositionLabelScaled(MinecraftClient mc, Camera camera, Vec3d cameraPos,
+                                                      Vec3d worldPos, String text, int color, float scale, int background) {
         MatrixStack matrices = new MatrixStack();
         matrices.translate(worldPos.x - cameraPos.x, worldPos.y - cameraPos.y, worldPos.z - cameraPos.z);
         matrices.multiply(camera.getRotation());
-        matrices.scale(-0.025f, -0.025f, 0.025f);
+        float safeScale = Math.max(0.5f, Math.min(2.0f, scale));
+        matrices.scale(-0.025f * safeScale, -0.025f * safeScale, 0.025f * safeScale);
         matrices.translate(-mc.textRenderer.getWidth(text) / 2.0f, 0.0f, 0.0f);
         VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
         mc.textRenderer.draw(text, 0.0f, 0.0f, color, true, matrices.peek().getPositionMatrix(),
-            consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0, 0xF000F0);
+            consumers, TextRenderer.TextLayerType.SEE_THROUGH, background, 0xF000F0);
     }
 
     private static Box interpolatedBox(Entity entity, float tickDelta) {

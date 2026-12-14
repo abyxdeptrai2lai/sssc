@@ -8,6 +8,7 @@
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
     "ClientPlayerEntityMixin",
+    "EntityHitboxExpandMixin",
     "AbyssHudMixin",
     "XrayWorldRenderMixin",
     "BlockRenderManagerMixin",

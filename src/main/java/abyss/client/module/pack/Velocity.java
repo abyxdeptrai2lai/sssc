@@ -12,8 +12,21 @@ public class Velocity extends Module {
         if (!isActive() || mc.player == null) return;
         Setting h = instance.getSetting("HorizontalPct");
         Setting v = instance.getSetting("VerticalPct");
-        double horizontal = (h == null ? 0 : h.getValue()) / 100.0;
-        double vertical = (v == null ? 0 : v.getValue()) / 100.0;
+        Setting oldH = instance.getSetting("Horizontal%");
+        Setting oldV = instance.getSetting("Vertical%");
+        Setting aliasH = instance.getSetting("VelHorizontal");
+        Setting aliasV = instance.getSetting("VelVertical");
+        double horizontal = (h != null ? h.getDoubleValue()
+            : aliasH != null ? aliasH.getDoubleValue() : oldH != null ? oldH.getDoubleValue() : 0.0) / 100.0;
+        double vertical = (v != null ? v.getDoubleValue()
+            : aliasV != null ? aliasV.getDoubleValue() : oldV != null ? oldV.getDoubleValue() : 0.0) / 100.0;
+        Setting zeroY = instance.getSetting("ZeroVerticalOnly");
+        Setting zeroX = instance.getSetting("ZeroHorizontalOnly");
+        if (zeroY != null && zeroY.isEnabled()) vertical = 0.0;
+        if (zeroX != null && zeroX.isEnabled()) horizontal = 0.0;
+        Setting chanceSetting = instance.getSetting("Chance%");
+        if (chanceSetting != null && java.util.concurrent.ThreadLocalRandom.current().nextInt(100)
+                >= Math.max(0, Math.min(100, chanceSetting.getValue()))) return;
         var velocity = mc.player.getVelocity();
         mc.player.setVelocity(velocity.x * horizontal, velocity.y * vertical, velocity.z * horizontal);
     }

@@ -32,23 +32,31 @@ public class Speed extends Module {
     public void onTick() {
         if (mc == null || mc.player == null || mc.world == null) return;
         boolean moving = mc.player.forwardSpeed != 0 || mc.player.sidewaysSpeed != 0;
-        if (!moving || mc.player.isSneaking() || mc.player.isTouchingWater()) return;
+        if (!moving || mc.player.isSneaking()) return;
+        Setting inWater = getSetting("InWater");
+        if ((mc.player.isTouchingWater() || mc.player.isSubmergedInWater())
+                && (inWater == null || !inWater.isEnabled())) return;
+        Setting whenSneaking = getSetting("WhenSneaking");
+        if (mc.player.isSneaking() && (whenSneaking == null || !whenSneaking.isEnabled())) return;
 
-        if (keepSprintSetting.isEnabled()) {
-            mc.player.setSprinting(true);
+        if (keepSprintSetting.isEnabled()) mc.player.setSprinting(true);
+        String mode = moveModeSetting.getMode();
+        Setting modeAlias = getSetting("Mode");
+        if (modeAlias != null && !"Strafe".equalsIgnoreCase(modeAlias.getMode())) {
+            mode = modeAlias.getMode();
         }
-
-        String mode = moveModeSetting.formatValue();
-        if ((autoJumpSetting.isEnabled() || "Bhop".equalsIgnoreCase(mode)) && mc.player.isOnGround()) {
+        if (("Bhop".equalsIgnoreCase(mode) || autoJumpSetting.isEnabled()) && mc.player.isOnGround()) {
             mc.player.jump();
         }
-
-        double boost = 1.0 + (speedBoostSetting.getValue() * 0.055);
-        Vec3d vel = mc.player.getVelocity();
-        if ("Strafe".equalsIgnoreCase(mode) || "Bhop".equalsIgnoreCase(mode)) {
-            mc.player.setVelocity(vel.x * boost, vel.y, vel.z * boost);
-        } else {
-            mc.player.setVelocity(vel.x * (1.0 + speedBoostSetting.getValue() * 0.03), vel.y, vel.z * (1.0 + speedBoostSetting.getValue() * 0.03));
+        Setting pct = getSetting("MultiplierPct");
+        Setting strength = getSetting("StrafeStrength");
+        double multiplier = pct == null ? 1.0 : Math.max(1.0, pct.getDoubleValue() / 100.0);
+        double blend = strength == null ? 1.0 : Math.max(0.1, Math.min(1.0, strength.getDoubleValue() / 100.0));
+        multiplier = 1.0 + (multiplier - 1.0) * blend;
+        if ("Vanilla".equalsIgnoreCase(mode)) {
+            multiplier = Math.max(multiplier, 1.0 + speedBoostSetting.getDoubleValue() * 0.025);
         }
+        Vec3d vel = mc.player.getVelocity();
+        mc.player.setVelocity(vel.x * multiplier, vel.y, vel.z * multiplier);
     }
-}
+}}
