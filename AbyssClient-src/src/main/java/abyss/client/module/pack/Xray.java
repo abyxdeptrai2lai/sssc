@@ -82,16 +82,12 @@ public class Xray extends Module {
         if (x == null || !x.isEnabled() || state == null || state.isAir() || !x.throughWalls) return false;
 
         Block block = state.getBlock();
+        // Keep only selected ores and configured containers visible. Hide every other
+        // block model (including leaves, logs, plants and terrain) so Xray is consistent.
         if (x.isTargetOre(block)) return false;
         if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) return !x.chests;
         if (block == Blocks.SPAWNER) return !x.spawners;
-        if (isAnyOreBlock(block)) return true;
-
-        return block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.DIRT
-            || block == Blocks.GRAVEL || block == Blocks.NETHERRACK || block == Blocks.END_STONE
-            || block == Blocks.SAND || block == Blocks.RED_SAND || block == Blocks.GRASS_BLOCK
-            || block == Blocks.COBBLESTONE || block == Blocks.TUFF || block == Blocks.ANDESITE
-            || block == Blocks.DIORITE || block == Blocks.GRANITE;
+        return true;
     }
 
     private static boolean isAnyOreBlock(Block block) {
