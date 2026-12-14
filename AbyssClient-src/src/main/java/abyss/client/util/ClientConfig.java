@@ -52,7 +52,7 @@ public final class ClientConfig {
                     switch (s.getType()) {
                         case BOOLEAN -> s.setBool(Boolean.parseBoolean(raw));
                         case MODE -> s.setModeIndex(Integer.parseInt(raw));
-                        case NUMBER -> s.setValue(Integer.parseInt(raw));
+                        case NUMBER -> s.setDoubleValue(Double.parseDouble(raw));
                     }
                 } catch (RuntimeException ignored) {}
             }
@@ -101,7 +101,7 @@ public final class ClientConfig {
                 String value = switch (s.getType()) {
                     case BOOLEAN -> Boolean.toString(s.isEnabled());
                     case MODE -> Integer.toString(s.getModeIndex());
-                    case NUMBER -> Integer.toString(s.getValue());
+                    case NUMBER -> Double.toString(s.getDoubleValue());
                 };
                 p.setProperty(prefix + "setting." + s.getName(), value);
             }

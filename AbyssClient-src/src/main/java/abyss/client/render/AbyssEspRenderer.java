@@ -96,8 +96,11 @@ public class AbyssEspRenderer {
 
         // Use the exact view matrix supplied by WorldRenderer. A translation-only
         // matrix drops camera rotation and makes ESP appear only in some view directions.
-        Matrix4f mat = worldViewMatrix == null ? new Matrix4f().translation(
-            (float) -camPos.x, (float) -camPos.y, (float) -camPos.z) : new Matrix4f(worldViewMatrix);
+        // WorldRenderer supplies the camera position/orientation matrix. The custom
+        // vertex buffers use absolute world coordinates, so apply camera translation
+        // once here before transforming all ESP/Xray vertices.
+        Matrix4f mat = worldViewMatrix == null ? new Matrix4f() : new Matrix4f(worldViewMatrix);
+        mat.translate((float) -camPos.x, (float) -camPos.y, (float) -camPos.z);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();

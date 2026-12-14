@@ -1,23 +1,20 @@
 package abyss.client.ui;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public class Setting {
-    public enum Type {
-        BOOLEAN,
-        MODE,
-        NUMBER
-    }
+    public enum Type { BOOLEAN, MODE, NUMBER }
 
     private final String name;
     private final Type type;
     private boolean boolVal;
     private int modeIdx;
     private final List<String> modes;
-    private int numVal;
-    private final int minVal;
-    private final int maxVal;
-    private final int stepVal;
+    private double numVal;
+    private final double minVal;
+    private final double maxVal;
+    private final double stepVal;
 
     public static Setting bool(String name, boolean defaultVal) {
         return new Setting(name, Type.BOOLEAN, defaultVal, 0, List.of(), 0, 0, 1, 1);
@@ -30,13 +27,17 @@ public class Setting {
     }
 
     public static Setting number(String name, int defaultVal, int minVal, int maxVal, int stepVal) {
-        int step = Math.max(1, stepVal);
-        int clamped = Math.max(minVal, Math.min(maxVal, defaultVal));
+        return number(name, (double) defaultVal, minVal, maxVal, stepVal);
+    }
+
+    public static Setting number(String name, double defaultVal, double minVal, double maxVal, double stepVal) {
+        double step = Math.max(0.01, stepVal);
+        double clamped = clamp(defaultVal, minVal, maxVal);
         return new Setting(name, Type.NUMBER, false, 0, List.of(), clamped, minVal, maxVal, step);
     }
 
     private Setting(String name, Type type, boolean boolVal, int modeIdx, List<String> modes,
-                    int numVal, int minVal, int maxVal, int stepVal) {
+                    double numVal, double minVal, double maxVal, double stepVal) {
         this.name = name;
         this.type = type;
         this.boolVal = boolVal;
@@ -46,6 +47,11 @@ public class Setting {
         this.minVal = minVal;
         this.maxVal = maxVal;
         this.stepVal = stepVal;
+    }
+
+    private static double clamp(double value, double min, double max) {
+        if (!Double.isFinite(value)) return min;
+        return Math.max(min, Math.min(max, value));
     }
 
     public String getName() { return name; }
@@ -61,34 +67,36 @@ public class Setting {
     }
 
     public void cycleMode() {
-        if (!modes.isEmpty()) {
-            modeIdx = (modeIdx + 1) % modes.size();
-        }
+        if (!modes.isEmpty()) modeIdx = (modeIdx + 1) % modes.size();
     }
 
     public int getModeIndex() { return modeIdx; }
-
     public void setModeIndex(int index) {
         if (!modes.isEmpty()) modeIdx = Math.max(0, Math.min(modes.size() - 1, index));
     }
 
-    public int getValue() { return numVal; }
-    public void setValue(int v) {
-        this.numVal = Math.max(minVal, Math.min(maxVal, v));
+    // Kept for existing modules that use whole-number settings.
+    public int getValue() { return (int) Math.round(numVal); }
+    public double getDoubleValue() { return numVal; }
+
+    public void setValue(int value) { setDoubleValue(value); }
+    public void setDoubleValue(double value) {
+        this.numVal = BigDecimal.valueOf(clamp(value, minVal, maxVal))
+            .setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
     }
 
     public void stepValue(int dir) {
-        int next = numVal + (dir >= 0 ? stepVal : -stepVal);
-        if (next > maxVal) next = minVal;
-        if (next < minVal) next = maxVal;
-        this.numVal = next;
+        double next = numVal + (dir >= 0 ? stepVal : -stepVal);
+        if (next > maxVal + 1.0E-9) next = minVal;
+        if (next < minVal - 1.0E-9) next = maxVal;
+        setDoubleValue(next);
     }
 
     public String formatValue() {
         return switch (type) {
             case BOOLEAN -> boolVal ? "ON" : "OFF";
             case MODE -> getMode();
-            case NUMBER -> String.valueOf(numVal);
+            case NUMBER -> BigDecimal.valueOf(numVal).stripTrailingZeros().toPlainString();
         };
     }
 }

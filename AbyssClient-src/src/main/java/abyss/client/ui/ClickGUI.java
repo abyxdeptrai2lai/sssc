@@ -445,7 +445,7 @@ public class ClickGUI extends Screen {
                 Setting setting = settings.get(index);
                 if (button == 1 && setting.getType() == Setting.Type.NUMBER) {
                     editing = setting;
-                    numberBuffer = Integer.toString(setting.getValue());
+                    numberBuffer = setting.formatValue();
                     return true;
                 }
                 if (button == 0) {
@@ -505,7 +505,7 @@ public class ClickGUI extends Screen {
         if (editing != null) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 try {
-                    if (!numberBuffer.isBlank() && !numberBuffer.equals("-") && !numberBuffer.equals(".") && !numberBuffer.equals(",")) editing.setValue((int)Math.round(Double.parseDouble(numberBuffer.replace(',', '.'))));
+                    if (!numberBuffer.isBlank() && !numberBuffer.equals("-") && !numberBuffer.equals(".") && !numberBuffer.equals(",")) editing.setDoubleValue(Double.parseDouble(numberBuffer.replace(',', '.')));
                 } catch (NumberFormatException ignored) { }
                 editing = null;
                 ClientConfig.save();
