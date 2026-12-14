@@ -7,7 +7,8 @@
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
     "ClientPlayerEntityMixin",
-    "PlayerSlowMixin"
+    "PlayerSlowMixin",
+    "ParticleManagerMixin"
   ],
   "client": [
     "AbyssHudMixin",
