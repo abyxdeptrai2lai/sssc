@@ -20,6 +20,10 @@ public class AutoEat extends Module {
     private int previousSlot = -1;
     private boolean eating;
     private int waitTicks;
+    private boolean previousUsePressed;
+    private boolean capturedUseKey;
+    private int swappedInventorySlot = -1;
+    private int swappedHotbarSlot = -1;
 
     public AutoEat() {
         super("AutoEat", "Automatically selects and eats suitable food", Category.SURVIVAL);
@@ -45,7 +49,16 @@ public class AutoEat extends Module {
             return;
         }
 
-        int foodSlot = findBestFoodSlot();
+        int foodSlot = -1;
+        if (swappedHotbarSlot >= 0 && swappedHotbarSlot < 9) {
+            ItemStack activeFood = mc.player.getInventory().getStack(swappedHotbarSlot);
+            if (isFood(activeFood)) {
+                foodSlot = swappedHotbarSlot;
+            } else {
+                restoreInventorySwap();
+            }
+        }
+        if (foodSlot < 0) foodSlot = findBestFoodSlot();
         if (foodSlot < 0) {
             if (eating) stopEating();
             return;
@@ -53,12 +66,16 @@ public class AutoEat extends Module {
 
         if (!eating) {
             previousSlot = mc.player.getInventory().selectedSlot;
+            previousUsePressed = mc.options.useKey.isPressed();
+            capturedUseKey = true;
             eating = true;
         }
 
         if (foodSlot >= 9) {
             int targetHotbar = findHotbarSlotForFood();
-            if (targetHotbar < 0) return;
+            if (targetHotbar < 0 || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+            swappedInventorySlot = foodSlot;
+            swappedHotbarSlot = targetHotbar;
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
                 foodSlot, targetHotbar, SlotActionType.SWAP, mc.player);
             foodSlot = targetHotbar;
@@ -78,9 +95,8 @@ public class AutoEat extends Module {
         int end = eatInInventory.isEnabled() ? 36 : 9;
         for (int i = 0; i < end; i++) {
             ItemStack stack = mc.player.getInventory().getStack(i);
-            if (stack.isEmpty()) continue;
+            if (!isFood(stack)) continue;
             var food = stack.get(net.minecraft.component.DataComponentTypes.FOOD);
-            if (food == null) continue;
             if (avoidPoisonFood.isEnabled() && !food.effects().isEmpty()) continue;
             if (avoidRawFood.isEnabled() && isRawFood(stack)) continue;
             int nutrition = food.nutrition();
@@ -90,6 +106,11 @@ public class AutoEat extends Module {
             }
         }
         return bestSlot;
+    }
+
+    private boolean isFood(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+            && stack.get(net.minecraft.component.DataComponentTypes.FOOD) != null;
     }
 
     private boolean isRawFood(ItemStack stack) {
@@ -105,9 +126,23 @@ public class AutoEat extends Module {
         return mc.player.getInventory().selectedSlot;
     }
 
+    private void restoreInventorySwap() {
+        if (swappedInventorySlot >= 9 && swappedInventorySlot < 36
+                && swappedHotbarSlot >= 0 && swappedHotbarSlot < 9
+                && mc != null && mc.player != null && mc.interactionManager != null
+                && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
+                swappedInventorySlot, swappedHotbarSlot, SlotActionType.SWAP, mc.player);
+        }
+        swappedInventorySlot = -1;
+        swappedHotbarSlot = -1;
+    }
+
     private void stopEating() {
         if (mc == null || mc.player == null || mc.options == null) return;
-        mc.options.useKey.setPressed(false);
+        if (capturedUseKey) mc.options.useKey.setPressed(previousUsePressed);
+        capturedUseKey = false;
+        restoreInventorySwap();
         if (previousSlot >= 0 && previousSlot < 9) mc.player.getInventory().selectedSlot = previousSlot;
         previousSlot = -1;
         eating = false;
