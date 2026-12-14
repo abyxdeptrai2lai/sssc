@@ -15,6 +15,7 @@ import abyss.client.module.pack.Xray;
 import abyss.client.ui.Setting;
 import net.minecraft.entity.passive.PassiveEntity;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -49,10 +50,17 @@ import org.joml.Matrix4f;
 public class AbyssEspRenderer {
     private static final int MAX_RENDER_ORES = 450;
     private static final int MAX_RENDER_BASE = 250;
+    private static final int SPECIAL_SCAN_BUDGET_PER_FRAME = 4096;
+    private static final int MAX_SPECIAL_BLOCKS = 1600;
     private static long lastSpecialBlockScan = Long.MIN_VALUE;
     private static net.minecraft.world.World lastSpecialBlockWorld;
     private static BlockPos lastSpecialBlockCenter;
     private static List<BlockPos> cachedSpecialBlocks = List.of();
+    private static final List<BlockPos> specialScanResults = new ArrayList<>();
+    private static boolean specialScanActive;
+    private static int specialScanRange;
+    private static int specialMinX, specialMaxX, specialMinY, specialMaxY, specialMinZ, specialMaxZ;
+    private static int specialScanX, specialScanY, specialScanZ;
 
     public static void renderAll(MinecraftClient mc, float tickDelta, Matrix4f worldViewMatrix) {
         if (mc == null || mc.player == null || mc.world == null || mc.gameRenderer == null) return;
@@ -450,11 +458,6 @@ public class AbyssEspRenderer {
             abyss.client.module.pack.BlockESP blockEsp, abyss.client.module.pack.BedESP bedEsp) {
         long now = mc.world.getTime();
         BlockPos center = mc.player.getBlockPos();
-        if (lastSpecialBlockWorld == mc.world && lastSpecialBlockCenter != null
-                && lastSpecialBlockCenter.getSquaredDistance(center) < 16
-                && now - lastSpecialBlockScan < 10) {
-            return cachedSpecialBlocks;
-        }
 
         int range = 8;
         if (blockEsp != null) {
@@ -469,27 +472,61 @@ public class AbyssEspRenderer {
                 numberSetting(bedEsp, "MaxBedDist", 64));
             range = Math.max(range, Math.min(64, Math.max(8, configuredBedRange)));
         }
-        int minY = Math.max(mc.world.getBottomY(), center.getY() - 12);
-        int maxY = Math.min((mc.world.getBottomY() + mc.world.getHeight() - 1), center.getY() + 12);
-        java.util.ArrayList<BlockPos> found = new java.util.ArrayList<>();
+
+        boolean worldChanged = lastSpecialBlockWorld != mc.world;
+        boolean moved = lastSpecialBlockCenter == null
+            || lastSpecialBlockCenter.getSquaredDistance(center) >= 16.0;
+        boolean rangeChanged = specialScanRange != range;
+        boolean refreshDue = !specialScanActive && now - lastSpecialBlockScan >= 20L;
+
+        if (worldChanged || moved || rangeChanged || refreshDue) {
+            lastSpecialBlockWorld = mc.world;
+            lastSpecialBlockCenter = center.toImmutable();
+            specialScanRange = range;
+
+            specialMinX = center.getX() - range;
+            specialMaxX = center.getX() + range;
+            specialMinY = Math.max(mc.world.getBottomY(), center.getY() - 12);
+            specialMaxY = Math.min(mc.world.getTopY() - 1, center.getY() + 12);
+            specialMinZ = center.getZ() - range;
+            specialMaxZ = center.getZ() + range;
+            specialScanX = specialMinX;
+            specialScanY = specialMinY;
+            specialScanZ = specialMinZ;
+
+            specialScanResults.clear();
+            cachedSpecialBlocks = List.of();
+            specialScanActive = true;
+        }
+
         BlockPos.Mutable mutable = new BlockPos.Mutable();
-        for (int x = center.getX() - range; x <= center.getX() + range; x++) {
-            for (int z = center.getZ() - range; z <= center.getZ() + range; z++) {
-                for (int y = minY; y <= maxY; y++) {
-                    mutable.set(x, y, z);
-                    Block block = mc.world.getBlockState(mutable).getBlock();
-                    if (blockEsp != null && isBlockEspTarget(block, blockEsp)) {
-                        found.add(mutable.toImmutable());
-                    } else if (bedEsp != null && mc.world.getBlockState(mutable).isIn(BlockTags.BEDS)) {
-                        found.add(mutable.toImmutable());
+        int checked = 0;
+        while (specialScanActive && checked < SPECIAL_SCAN_BUDGET_PER_FRAME) {
+            mutable.set(specialScanX, specialScanY, specialScanZ);
+            Block block = mc.world.getBlockState(mutable).getBlock();
+            boolean target = (blockEsp != null && isBlockEspTarget(block, blockEsp))
+                || (bedEsp != null && mc.world.getBlockState(mutable).isIn(BlockTags.BEDS));
+            if (target && specialScanResults.size() < MAX_SPECIAL_BLOCKS) {
+                specialScanResults.add(mutable.toImmutable());
+            }
+
+            specialScanZ++;
+            if (specialScanZ > specialMaxZ) {
+                specialScanZ = specialMinZ;
+                specialScanY++;
+                if (specialScanY > specialMaxY) {
+                    specialScanY = specialMinY;
+                    specialScanX++;
+                    if (specialScanX > specialMaxX) {
+                        specialScanActive = false;
+                        lastSpecialBlockScan = now;
                     }
                 }
             }
+            checked++;
         }
-        lastSpecialBlockWorld = mc.world;
-        lastSpecialBlockCenter = center.toImmutable();
-        lastSpecialBlockScan = now;
-        cachedSpecialBlocks = List.copyOf(found);
+
+        cachedSpecialBlocks = List.copyOf(specialScanResults);
         return cachedSpecialBlocks;
     }
 
