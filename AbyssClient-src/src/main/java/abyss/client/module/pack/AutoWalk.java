@@ -9,6 +9,11 @@ public class AutoWalk extends Module {
     private final Setting walkDirectionSetting = addAndReturn(Setting.mode("WalkDirection", List.of("Forward", "Backward", "Left", "Right"), 0));
     private final Setting autoJumpObstacleSetting = addAndReturn(Setting.bool("AutoJumpObstacle", true));
 
+    private boolean wasForwardPressed;
+    private boolean wasBackPressed;
+    private boolean wasLeftPressed;
+    private boolean wasRightPressed;
+
     public AutoWalk() {
         super("AutoWalk", "Automatically walks in the chosen direction", Category.SURVIVAL);
         setVietnamese("Tự động đi bộ", "Tự động bước đi theo hướng đã chọn");
@@ -17,6 +22,15 @@ public class AutoWalk extends Module {
     private Setting addAndReturn(Setting s) {
         addSetting(s);
         return s;
+    }
+
+    @Override
+    protected void onEnable() {
+        if (mc == null || mc.options == null) return;
+        wasForwardPressed = mc.options.forwardKey.isPressed();
+        wasBackPressed = mc.options.backKey.isPressed();
+        wasLeftPressed = mc.options.leftKey.isPressed();
+        wasRightPressed = mc.options.rightKey.isPressed();
     }
 
     @Override
@@ -37,7 +51,11 @@ public class AutoWalk extends Module {
 
     @Override
     protected void onDisable() {
-        clearKeys();
+        if (mc == null || mc.options == null) return;
+        mc.options.forwardKey.setPressed(wasForwardPressed);
+        mc.options.backKey.setPressed(wasBackPressed);
+        mc.options.leftKey.setPressed(wasLeftPressed);
+        mc.options.rightKey.setPressed(wasRightPressed);
     }
 
     private void clearKeys() {
