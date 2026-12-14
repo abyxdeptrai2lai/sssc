@@ -1,6 +1,6 @@
 package abyss.client.mixin;
 
-import abyss.client.modules.impl.NoWeather;
+import abyss.client.module.pack.NoWeather;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.WorldRenderer;
 import org.spongepowered.asm.mixin.Mixin;

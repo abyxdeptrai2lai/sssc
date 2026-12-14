@@ -5,6 +5,18 @@ import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 
 public class Velocity extends Module {
+    private static Velocity instance;
+    public static boolean isActive() { return instance != null && instance.isEnabled(); }
+
+    public static void applyPacketVelocity() {
+        if (!isActive() || mc.player == null) return;
+        Setting h = instance.getSetting("HorizontalPct");
+        Setting v = instance.getSetting("VerticalPct");
+        double horizontal = (h == null ? 0 : h.getValue()) / 100.0;
+        double vertical = (v == null ? 0 : v.getValue()) / 100.0;
+        var velocity = mc.player.getVelocity();
+        mc.player.setVelocity(velocity.x * horizontal, velocity.y * vertical, velocity.z * horizontal);
+    }
     private final Setting s0 = addAndReturn(Setting.number("Horizontal%", 0, 0, 100, 10));
     private final Setting s1 = addAndReturn(Setting.number("Vertical%", 0, 0, 100, 10));
 

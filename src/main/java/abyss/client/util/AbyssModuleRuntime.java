@@ -1,0 +1,403 @@
+package abyss.client.util;
+
+import abyss.client.module.Module;
+import abyss.client.module.ModuleManager;
+import abyss.client.ui.Setting;
+import java.util.concurrent.ThreadLocalRandom;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.AxeItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.SwordItem;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.text.Text;
+
+public final class AbyssModuleRuntime {
+    private static long nextClickAt;
+    private static long nextTriggerAt;
+    private static long nextMineAt;
+    private static long nextExpAt;
+    private static int respawnTicks;
+    private static int replenishTicks;
+    private static int autoToolPrevious = -1;
+    private static int autoToolSelected = -1;
+    private static int autoAxePrevious = -1;
+    private static int autoAxeSelected = -1;
+    private static int autoSwordPrevious = -1;
+    private static int autoSwordSelected = -1;
+    private static boolean pressedSneak;
+    private static boolean pressedShield;
+
+    private AbyssModuleRuntime() {}
+
+    public static void tick() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ModuleManager manager = ModuleManager.getInstance();
+        if (mc == null || manager == null || mc.player == null || mc.world == null) return;
+        for (Module module : manager.getModules()) {
+            if (module == null || !module.isEnabled()) continue;
+            switch (module.getName()) {
+                case "AimAssist" -> aimAssist(mc, module);
+                case "AutoClicker" -> autoClicker(mc, module);
+                case "AutoAxe" -> autoAxe(mc, module);
+                case "AutoSword" -> autoSword(mc, module);
+                case "AutoTool" -> autoTool(mc, module);
+                case "AutoMine" -> autoMine(mc, module);
+                case "AutoLog" -> autoLog(mc, module);
+                case "AutoRespawn" -> autoRespawn(mc, module);
+                case "AutoReplenish" -> autoReplenish(mc, module);
+                case "AutoEXP" -> autoExperience(mc, module);
+                case "AutoShield" -> autoShield(mc, module);
+                case "TriggerBot" -> triggerBot(mc, module);
+                case "Jesus" -> jesus(mc, module);
+                case "SafeWalk" -> safeWalk(mc, module);
+                case "OffhandGap" -> offhandGap(mc, module);
+            }
+        }
+        if (pressedSneak && !isEnabled(manager, "SafeWalk")) {
+            mc.options.sneakKey.setPressed(false);
+            pressedSneak = false;
+        }
+        if (pressedShield && !isEnabled(manager, "AutoShield")) {
+            mc.options.useKey.setPressed(false);
+            pressedShield = false;
+        }
+    }
+
+    private static void aimAssist(MinecraftClient mc, Module m) {
+        if (settingBool(m, "RequireWeapon", true) && !isWeapon(mc.player.getMainHandStack())) return;
+        if (settingBool(m, "ClickAimOnly", false) && !mc.options.attackKey.isPressed()) return;
+        PlayerEntity target = CombatUtils.getBestTarget(6.0, "Distance");
+        if (target == null || (settingBool(m, "CheckLineOfSight", true) && !mc.player.canSee(target))) return;
+        float[] rotation = RotationUtils.getRotations(target);
+        float yawDelta = RotationUtils.wrapDegrees(rotation[0] - mc.player.getYaw());
+        float pitchDelta = RotationUtils.wrapDegrees(rotation[1] - mc.player.getPitch());
+        float fov = settingNumber(m, "AimFov", 90);
+        if (Math.abs(yawDelta) > fov * 0.5f) return;
+        float yawStep = Math.max(0.1f, settingNumber(m, "HorizontalAimSpeed", 6) * 0.12f);
+        float pitchStep = Math.max(0.1f, settingNumber(m, "VerticalAimSpeed", 4) * 0.12f);
+        mc.player.setYaw(mc.player.getYaw() + clamp(yawDelta, -yawStep, yawStep));
+        mc.player.setPitch(mc.player.getPitch() + clamp(pitchDelta, -pitchStep, pitchStep));
+    }
+
+    private static void autoClicker(MinecraftClient mc, Module m) {
+        if (mc.currentScreen != null || mc.player.isUsingItem() && settingBool(m, "PauseWhenEating", true)) return;
+        if (settingBool(m, "PauseInInventory", true) && mc.currentScreen != null) return;
+        String button = settingMode(m, "ClickButton", "Left");
+        boolean leftHeld = mc.options.attackKey.isPressed();
+        boolean rightHeld = mc.options.useKey.isPressed();
+        if (settingBool(m, "OnlyHold", true) && !leftHeld && !rightHeld) return;
+        if (!leftHeld && !rightHeld) return;
+        long now = System.currentTimeMillis();
+        int minCps = Math.max(1, settingNumber(m, "MinCPS", settingNumber(m, "CPS", 12)));
+        int maxCps = Math.max(minCps, settingNumber(m, "MaxCPS", minCps));
+        int cps = settingBool(m, "Randomize", true) ? ThreadLocalRandom.current().nextInt(minCps, maxCps + 1) : maxCps;
+        long interval = Math.max(1, 1000L / cps);
+        if (now < nextClickAt) return;
+        nextClickAt = now + interval;
+        if ((button.equalsIgnoreCase("Left") || button.equalsIgnoreCase("Both")) && leftHeld) {
+            mc.doAttack();
+        }
+        if ((button.equalsIgnoreCase("Right") || button.equalsIgnoreCase("Both")) && rightHeld
+                && mc.interactionManager != null) {
+            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+        }
+    }
+
+    private static void autoAxe(MinecraftClient mc, Module m) {
+        boolean shieldTarget = mc.crosshairTarget instanceof EntityHitResult hit
+                && hit.getEntity() instanceof PlayerEntity target && target.isBlocking();
+        if (shieldTarget) {
+            if (autoAxePrevious < 0) autoAxePrevious = mc.player.getInventory().selectedSlot;
+            int axe = findHotbarItem(mc, AxeItem.class);
+            if (axe >= 0) {
+                autoAxeSelected = axe;
+                mc.player.getInventory().selectedSlot = axe;
+            }
+        } else if (autoAxePrevious >= 0) {
+            if (mc.player.getInventory().selectedSlot == autoAxeSelected) {
+                mc.player.getInventory().selectedSlot = autoAxePrevious;
+            }
+            autoAxePrevious = -1;
+            autoAxeSelected = -1;
+        }
+    }
+
+    private static void autoSword(MinecraftClient mc, Module m) {
+        boolean attacking = mc.options.attackKey.isPressed()
+                && mc.crosshairTarget instanceof EntityHitResult hit
+                && hit.getEntity() instanceof LivingEntity target && target.isAlive();
+        if (attacking && !(mc.crosshairTarget instanceof EntityHitResult hit
+                && hit.getEntity() instanceof PlayerEntity player && player.isBlocking())) {
+            if (autoSwordPrevious < 0) autoSwordPrevious = mc.player.getInventory().selectedSlot;
+            int sword = findHotbarItem(mc, SwordItem.class);
+            if (sword >= 0) {
+                autoSwordSelected = sword;
+                mc.player.getInventory().selectedSlot = sword;
+            }
+        } else if (settingBool(m, "SwitchBackOnIdle", false) && autoSwordPrevious >= 0) {
+            if (mc.player.getInventory().selectedSlot == autoSwordSelected) {
+                mc.player.getInventory().selectedSlot = autoSwordPrevious;
+            }
+            autoSwordPrevious = -1;
+            autoSwordSelected = -1;
+        }
+    }
+
+    private static void autoTool(MinecraftClient mc, Module m) {
+        if (mc.options.attackKey.isPressed() && mc.crosshairTarget instanceof BlockHitResult hit && mc.interactionManager != null) {
+            var state = mc.world.getBlockState(hit.getBlockPos());
+            float bestSpeed = 1.0f;
+            int bestSlot = -1;
+            for (int i = 0; i < 9; i++) {
+                ItemStack stack = mc.player.getInventory().getStack(i);
+                float speed = stack.getMiningSpeedMultiplier(state);
+                if (speed > bestSpeed) {
+                    bestSpeed = speed;
+                    bestSlot = i;
+                }
+            }
+            if (bestSlot >= 0 && bestSlot != mc.player.getInventory().selectedSlot) {
+                if (autoToolPrevious < 0) autoToolPrevious = mc.player.getInventory().selectedSlot;
+                autoToolSelected = bestSlot;
+                mc.player.getInventory().selectedSlot = bestSlot;
+            }
+        } else if (settingBool(m, "SwitchBack", true) && autoToolPrevious >= 0) {
+            if (mc.player.getInventory().selectedSlot == autoToolSelected) {
+                mc.player.getInventory().selectedSlot = autoToolPrevious;
+            }
+            autoToolPrevious = -1;
+            autoToolSelected = -1;
+        }
+    }
+
+    private static void autoMine(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null
+                || !(mc.crosshairTarget instanceof BlockHitResult hit)) return;
+        BlockPos pos = hit.getBlockPos();
+        if (mc.player.getBlockPos().getSquaredDistance(pos) > Math.pow(settingNumber(m, "MineReach", settingNumber(m, "MineRange", 5)), 2)) return;
+        if (settingBool(m, "IgnoreAir", true) && mc.world.getBlockState(pos).isAir()) return;
+        long now = System.currentTimeMillis();
+        if (now < nextMineAt) return;
+        nextMineAt = now + Math.max(0, settingNumber(m, "DelayTicks", 0)) * 50L;
+        if (settingBool(m, "AutoSwitch", true)) autoTool(mc, m);
+        mc.interactionManager.updateBlockBreakingProgress(pos, hit.getSide());
+        if (settingBool(m, "Swing", settingBool(m, "SwingArm", true))) mc.player.swingHand(Hand.MAIN_HAND);
+    }
+
+    private static void autoLog(MinecraftClient mc, Module m) {
+        if (mc.getNetworkHandler() == null) return;
+        int healthThreshold = settingNumber(m, "DisconnectHealth", settingNumber(m, "LogHealth", 6));
+        boolean noTotems = settingBool(m, "LogOnNoTotems", true) && !hasTotem(mc);
+        boolean lowHealth = mc.player.getHealth() <= healthThreshold;
+        if (!lowHealth && !noTotems) return;
+        mc.getNetworkHandler().getConnection().disconnect(Text.literal(lowHealth ? "Abyss AutoLog: low health" : "Abyss AutoLog: no totem"));
+        if (settingBool(m, "AutoDisableAfterLog", true)) m.setEnabled(false);
+    }
+
+    private static void autoRespawn(MinecraftClient mc, Module m) {
+        if (!mc.player.isDead()) {
+            respawnTicks = 0;
+            return;
+        }
+        if (respawnTicks++ < settingNumber(m, "RespawnDelayTicks", settingNumber(m, "RespawnDelay", 2))) return;
+        mc.player.requestRespawn();
+        respawnTicks = 0;
+    }
+
+    private static void autoReplenish(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+        if (replenishTicks > 0) {
+            replenishTicks--;
+            return;
+        }
+        int selected = mc.player.getInventory().selectedSlot;
+        ItemStack current = mc.player.getInventory().getStack(selected);
+        int threshold = settingNumber(m, "RefillThreshold", settingNumber(m, "RefillAt", 8));
+        if (current.isEmpty() || current.getCount() > threshold) return;
+        if (!isRefillable(m, current)) return;
+        for (int i = 9; i < 36; i++) {
+            ItemStack candidate = mc.player.getInventory().getStack(i);
+            if (!candidate.isEmpty() && candidate.getItem() == current.getItem()) {
+                mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 10 + (i - 9),
+                    selected, SlotActionType.SWAP, mc.player);
+                replenishTicks = settingNumber(m, "RefillDelayTicks", 1);
+                return;
+            }
+        }
+    }
+
+    private static boolean isRefillable(Module m, ItemStack stack) {
+        if (stack.isOf(Items.END_CRYSTAL)) return settingBool(m, "RefillCrystals", true);
+        if (stack.isOf(Items.RESPAWN_ANCHOR)) return settingBool(m, "RefillBlocks", true);
+        if (stack.isOf(Items.ENDER_PEARL)) return settingBool(m, "RefillPearls", true);
+        if (stack.isOf(Items.TOTEM_OF_UNDYING)) return settingBool(m, "RefillTotems", true);
+        return settingBool(m, "RefillBlocks", true) && stack.getItem() instanceof net.minecraft.item.BlockItem;
+    }
+
+    private static void autoExperience(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null) return;
+        long now = System.currentTimeMillis();
+        if (now < nextExpAt) return;
+        int threshold = settingNumber(m, "RepairBelow", settingNumber(m, "MinDurabilityPct", 80));
+        boolean needsRepair = false;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = mc.player.getInventory().getStack(i);
+            if (stack.getMaxDamage() > 0) {
+                int remaining = 100 - stack.getDamage() * 100 / stack.getMaxDamage();
+                if (remaining <= threshold) { needsRepair = true; break; }
+            }
+        }
+        if (!needsRepair) return;
+        int xpSlot = -1;
+        for (int i = 0; i < 9; i++) {
+            if (mc.player.getInventory().getStack(i).isOf(Items.EXPERIENCE_BOTTLE)) { xpSlot = i; break; }
+        }
+        if (xpSlot < 0) return;
+        int previous = mc.player.getInventory().selectedSlot;
+        mc.player.getInventory().selectedSlot = xpSlot;
+        mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+        mc.player.swingHand(Hand.MAIN_HAND);
+        if (settingBool(m, "AutoSwitchBack", true)) mc.player.getInventory().selectedSlot = previous;
+        nextExpAt = now + Math.max(1, settingNumber(m, "ThrowDelayTicks", 1)) * 50L;
+    }
+
+    private static void autoShield(MinecraftClient mc, Module m) {
+        boolean hasShield = mc.player.getMainHandStack().isOf(Items.SHIELD) || mc.player.getOffHandStack().isOf(Items.SHIELD);
+        if (!hasShield || mc.currentScreen != null || mc.player.isUsingItem() && !mc.player.getActiveItem().isOf(Items.SHIELD)) return;
+        int range = settingNumber(m, "TriggerRange", 4);
+        Entity threat = null;
+        for (Entity entity : mc.world.getOtherEntities(mc.player, mc.player.getBoundingBox().expand(range))) {
+            if (entity instanceof LivingEntity living && living.isAlive() && living != mc.player) {
+                threat = entity;
+                break;
+            }
+        }
+        boolean shouldBlock = threat != null && mc.player.getHealth() <= settingNumber(m, "HealthTrigger", 12);
+        if (shouldBlock && !mc.options.useKey.isPressed()) {
+            mc.options.useKey.setPressed(true);
+            pressedShield = true;
+        } else if (!shouldBlock && pressedShield) {
+            mc.options.useKey.setPressed(false);
+            pressedShield = false;
+        }
+    }
+
+    private static void triggerBot(MinecraftClient mc, Module m) {
+        if (mc.currentScreen != null || mc.interactionManager == null
+                || !(mc.crosshairTarget instanceof EntityHitResult hit)
+                || !(hit.getEntity() instanceof LivingEntity target)
+                || target == mc.player || !target.isAlive()) return;
+        if (mc.player.distanceTo(target) > settingNumber(m, "HitRange", 4)) return;
+        if (settingBool(m, "IgnoreInvisible", true) && target.isInvisible()) return;
+        if (settingBool(m, "CheckLineOfSight", true) && !mc.player.canSee(target)) return;
+        if (settingBool(m, "RequireWeapon", false) && !isWeapon(mc.player.getMainHandStack())) return;
+        if (settingBool(m, "CritOnly", settingBool(m, "OnlyWhenCritting", false))
+                && (mc.player.isOnGround() || mc.player.fallDistance <= 0.0f)) return;
+        long now = System.currentTimeMillis();
+        long delay = settingNumber(m, "ReactionMs", 40) + settingNumber(m, "ExtraDelayMs", 10);
+        if (now < nextTriggerAt) return;
+        nextTriggerAt = now + delay;
+        mc.interactionManager.attackEntity(mc.player, target);
+        mc.player.swingHand(Hand.MAIN_HAND);
+    }
+
+    private static void jesus(MinecraftClient mc, Module m) {
+        if (!mc.player.isTouchingWater() || mc.player.isSneaking() || mc.player.isFallFlying()) return;
+        Vec3d velocity = mc.player.getVelocity();
+        if (velocity.y < 0.0) {
+            double boost = "Bounce".equalsIgnoreCase(settingMode(m, "JesusMode", "Solid")) ? 0.28 : 0.08;
+            mc.player.setVelocity(velocity.x, boost, velocity.z);
+            mc.player.fallDistance = 0.0f;
+        }
+    }
+
+    private static void safeWalk(MinecraftClient mc, Module m) {
+        boolean enabled = settingBool(m, "EdgeSneak", settingBool(m, "SneakAtEdge", false));
+        if (!enabled || !mc.player.isOnGround()) {
+            if (pressedSneak) {
+                mc.options.sneakKey.setPressed(false);
+                pressedSneak = false;
+            }
+            return;
+        }
+        boolean moving = mc.player.forwardSpeed != 0.0f || mc.player.sidewaysSpeed != 0.0f;
+        boolean edge = moving && mc.world.isSpaceEmpty(mc.player, mc.player.getBoundingBox().offset(0.0, -0.5, 0.0));
+        if (edge && !mc.options.sneakKey.isPressed()) {
+            mc.options.sneakKey.setPressed(true);
+            pressedSneak = true;
+        } else if (!edge && pressedSneak) {
+            mc.options.sneakKey.setPressed(false);
+            pressedSneak = false;
+        }
+    }
+
+    private static void offhandGap(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+        if (mc.player.getHealth() > settingNumber(m, "MinHealthToGap", settingNumber(m, "GapHealth", 14))) return;
+        if (settingBool(m, "KeepTotem", true) && mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return;
+        if (settingBool(m, "StopAtFullAbsorption", true) && mc.player.getAbsorptionAmount() >= 8.0f) return;
+        int gapSlot = -1;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = mc.player.getInventory().getStack(i);
+            if (stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) { gapSlot = i; break; }
+            if (gapSlot < 0 && stack.isOf(Items.GOLDEN_APPLE)) gapSlot = i;
+        }
+        if (gapSlot < 0) return;
+        if (gapSlot < 9) {
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45, gapSlot, SlotActionType.SWAP, mc.player);
+        } else {
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 10 + (gapSlot - 9), mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+        }
+    }
+
+    private static int findHotbarItem(MinecraftClient mc, Class<?> itemType) {
+        for (int i = 0; i < 9; i++) if (itemType.isInstance(mc.player.getInventory().getStack(i).getItem())) return i;
+        return -1;
+    }
+
+    private static boolean hasTotem(MinecraftClient mc) {
+        if (mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return true;
+        for (int i = 0; i < 36; i++) if (mc.player.getInventory().getStack(i).isOf(Items.TOTEM_OF_UNDYING)) return true;
+        return false;
+    }
+
+    private static boolean isWeapon(ItemStack stack) {
+        return stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem
+            || stack.isOf(Items.BOW) || stack.isOf(Items.CROSSBOW) || stack.isOf(Items.TRIDENT);
+    }
+
+    private static boolean isEnabled(ModuleManager manager, String name) {
+        for (Module module : manager.getModules()) if (module != null && name.equalsIgnoreCase(module.getName())) return module.isEnabled();
+        return false;
+    }
+
+    private static boolean settingBool(Module m, String name, boolean fallback) {
+        Setting setting = m.getSetting(name);
+        return setting == null ? fallback : setting.isEnabled();
+    }
+
+    private static int settingNumber(Module m, String name, int fallback) {
+        Setting setting = m.getSetting(name);
+        return setting == null ? fallback : setting.getValue();
+    }
+
+    private static String settingMode(Module m, String name, String fallback) {
+        Setting setting = m.getSetting(name);
+        return setting == null ? fallback : setting.getMode();
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+}

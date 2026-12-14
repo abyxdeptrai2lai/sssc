@@ -31,5 +31,6 @@ public class AbyssRuntimeHooks {
         if (context == null) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || mc.world == null) return;
+        abyss.client.render.AbyssHudRenderer.render(context);
     }
 }

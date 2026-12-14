@@ -111,10 +111,9 @@ public class AbyssEspRenderer {
         if (camera == null) return;
         Vec3d camPos = camera.getPos();
 
-        // WorldRenderer supplies the camera rotation matrix; translate world-space
-        // coordinates by the inverse camera position before submitting the ESP vertices.
-        Matrix4f mat = worldViewMatrix == null ? new Matrix4f() : new Matrix4f(worldViewMatrix);
-        mat.translate((float)-camPos.x, (float)-camPos.y, (float)-camPos.z);
+        // AbyssRuntimeHooks already supplies a complete camera view matrix (rotation + translation).
+        // Applying camera translation here a second time shifts every ESP primitive away from its entity.
+        Matrix4f mat = worldViewMatrix == null ? new Matrix4f().translation((float)-camPos.x, (float)-camPos.y, (float)-camPos.z) : new Matrix4f(worldViewMatrix);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();

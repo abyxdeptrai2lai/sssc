@@ -2,7 +2,7 @@ package abyss.client.mixin;
 
 import abyss.client.module.pack.TotemPopCount;
 import abyss.client.modules.impl.PingSpoof;
-import abyss.client.modules.impl.Velocity;
+import abyss.client.module.pack.Velocity;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -32,12 +32,12 @@ public class ClientPlayNetworkHandlerMixin {
         else if (packet.getStatus() == 3) TotemPopCount.handleDeath(packet.getEntity(mc.world));
     }
 
-    @Inject(method = "onEntityVelocityUpdate", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "onEntityVelocityUpdate", at = @At("TAIL"), require = 0)
     private void abyss$onEntityVelocityUpdate(EntityVelocityUpdateS2CPacket packet, CallbackInfo ci) {
-        if (!Velocity.isActive()) return;
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc != null && mc.player != null && packet.getEntityId() == mc.player.getId()) {
-            ci.cancel();
+        if (mc != null && mc.player != null
+                && packet.getEntityId() == mc.player.getId()) {
+            Velocity.applyPacketVelocity();
         }
     }
 

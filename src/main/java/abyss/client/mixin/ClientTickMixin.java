@@ -2,6 +2,7 @@ package abyss.client.mixin;
 
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
+import abyss.client.util.AbyssModuleRuntime;
 import net.minecraft.client.MinecraftClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,6 +25,11 @@ public class ClientTickMixin {
             } catch (Throwable ignored) {
                 // One broken module must not prevent the remaining modules from ticking.
             }
+        }
+        try {
+            AbyssModuleRuntime.tick();
+        } catch (Throwable ignored) {
+            // Keep the client tick alive if an optional module hook fails.
         }
     }
 }

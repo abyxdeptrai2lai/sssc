@@ -1,6 +1,6 @@
 package abyss.client.mixin;
 
-import abyss.client.modules.impl.NoOverlay;
+import abyss.client.module.pack.NoOverlay;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.InGameOverlayRenderer;
 import net.minecraft.client.util.math.MatrixStack;
