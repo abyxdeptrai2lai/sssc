@@ -574,6 +574,7 @@ public final class AbyssModuleRuntime {
 
     private static void autoExperience(MinecraftClient mc, Module m) {
         if (mc.interactionManager == null || mc.currentScreen != null) return;
+        if (settingBool(m, "StopWhenFull", true) && mc.player.experienceProgress >= 0.999f) return;
         long now = System.currentTimeMillis();
         if (now < nextExpAt) return;
         int threshold = settingNumber(m, "RepairBelow", settingNumber(m, "MinDurabilityPct", 80));
@@ -592,10 +593,15 @@ public final class AbyssModuleRuntime {
         }
         if (xpSlot < 0) return;
         int previous = mc.player.getInventory().selectedSlot;
+        float previousPitch = mc.player.getPitch();
         mc.player.getInventory().selectedSlot = xpSlot;
+        if (settingBool(m, "LookDownFeet", true)) mc.player.setPitch(90.0f);
         mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
         mc.player.swingHand(Hand.MAIN_HAND);
-        if (settingBool(m, "AutoSwitchBack", true)) mc.player.getInventory().selectedSlot = previous;
+        mc.player.setPitch(previousPitch);
+        if (settingBool(m, "RestoreSlot", settingBool(m, "AutoSwitchBack", true))) {
+            mc.player.getInventory().selectedSlot = previous;
+        }
         nextExpAt = now + Math.max(1, settingNumber(m, "ThrowDelayTicks", 1)) * 50L;
     }
 
@@ -778,14 +784,17 @@ public final class AbyssModuleRuntime {
     }
 
     private static void autoAxe(MinecraftClient mc, Module m) {
-        boolean shieldTarget = mc.crosshairTarget instanceof EntityHitResult hit
-            && hit.getEntity() instanceof PlayerEntity target && target.isBlocking();
-        if (!settingBool(m, "BreakShield", true) || !shieldTarget) {
+        PlayerEntity target = mc.crosshairTarget instanceof EntityHitResult hit
+            && hit.getEntity() instanceof PlayerEntity playerTarget ? playerTarget : null;
+        boolean onlyWhenShielding = settingBool(m, "OnlyWhenShielding", true);
+        boolean shouldSwitch = target != null && (!onlyWhenShielding || target.isBlocking())
+            && settingBool(m, "BreakShield", true);
+        if (!shouldSwitch) {
             if (autoWeaponPrevious >= 0 && settingBool(m, "ReturnSlot", true)
                     && settingBool(m, "SwitchBackAfterHit", true)) restoreAutoWeapon(mc);
             return;
         }
-        int slot = findBestAxeSlot(mc);
+        int slot = findBestAxeSlot(mc, settingBool(m, "PreferEfficiency", true));
         if (slot >= 0 && slot != mc.player.getInventory().selectedSlot) {
             rememberAutoWeaponSlot(mc);
             autoWeaponSelected = slot;
@@ -793,9 +802,10 @@ public final class AbyssModuleRuntime {
         }
     }
 
-    private static int findBestAxeSlot(MinecraftClient mc) {
+    private static int findBestAxeSlot(MinecraftClient mc, boolean preferEfficiency) {
         int bestSlot = -1;
-        int bestTier = -1;
+        double bestScore = -1.0;
+        var sample = net.minecraft.block.Blocks.OAK_LOG.getDefaultState();
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = mc.player.getInventory().getStack(slot);
             int tier = stack.isOf(Items.NETHERITE_AXE) ? 6
@@ -804,7 +814,10 @@ public final class AbyssModuleRuntime {
                 : stack.isOf(Items.GOLDEN_AXE) ? 3
                 : stack.isOf(Items.STONE_AXE) ? 2
                 : stack.isOf(Items.WOODEN_AXE) ? 1 : -1;
-            if (tier > bestTier) { bestTier = tier; bestSlot = slot; }
+            if (tier < 0) continue;
+            double score = tier * 100.0;
+            if (preferEfficiency) score += stack.getMiningSpeedMultiplier(sample);
+            if (score > bestScore) { bestScore = score; bestSlot = slot; }
         }
         return bestSlot;
     }
@@ -824,20 +837,34 @@ public final class AbyssModuleRuntime {
     }
 
     private static void autoBow(MinecraftClient mc, Module m) {
-        if (!(mc.player.getMainHandStack().getItem() instanceof BowItem)
-                || !settingBool(m, "AutoAimBow", settingBool(m, "AimTarget", true))) return;
-        PlayerEntity target = getCombatTarget(mc, 32.0, true);
-        if (target == null) return;
-        Vec3d targetPos = target.getPos().add(0, target.getHeight() * 0.75, 0);
-        if (settingBool(m, "PredictTarget", true)) {
-            targetPos = targetPos.add(target.getVelocity().multiply(0.75));
+        if (!(mc.player.getMainHandStack().getItem() instanceof BowItem)) return;
+
+        if (settingBool(m, "AutoAimBow", settingBool(m, "AimTarget", true))) {
+            PlayerEntity target = getCombatTarget(mc, 32.0, true);
+            if (target != null) {
+                Vec3d targetPos = target.getPos().add(0, target.getHeight() * 0.75, 0);
+                if (settingBool(m, "PredictTarget", true)) {
+                    targetPos = targetPos.add(target.getVelocity().multiply(0.75));
+                }
+                Vec3d diff = targetPos.subtract(mc.player.getEyePos());
+                double horizontal = Math.hypot(diff.x, diff.z);
+                float yaw = (float)Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90.0f;
+                float pitch = (float)-Math.toDegrees(Math.atan2(diff.y, horizontal));
+                mc.player.setYaw(mc.player.getYaw() + clamp(RotationUtils.wrapDegrees(yaw - mc.player.getYaw()), -3.0f, 3.0f));
+                mc.player.setPitch(mc.player.getPitch() + clamp(RotationUtils.wrapDegrees(pitch - mc.player.getPitch()), -2.0f, 2.0f));
+            }
         }
-        Vec3d diff = targetPos.subtract(mc.player.getEyePos());
-        double horizontal = Math.hypot(diff.x, diff.z);
-        float yaw = (float)Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90.0f;
-        float pitch = (float)-Math.toDegrees(Math.atan2(diff.y, horizontal));
-        mc.player.setYaw(mc.player.getYaw() + clamp(RotationUtils.wrapDegrees(yaw - mc.player.getYaw()), -3.0f, 3.0f));
-        mc.player.setPitch(mc.player.getPitch() + clamp(RotationUtils.wrapDegrees(pitch - mc.player.getPitch()), -2.0f, 2.0f));
+
+        if (mc.interactionManager != null && mc.player.isUsingItem()
+                && mc.player.getActiveItem().getItem() instanceof BowItem) {
+            int legacyTicks = settingNumber(m, "PullTicks", 20);
+            int configuredTicks = settingNumber(m, "ChargeTicks", 20);
+            int required = Math.max(4, Math.min(25, configuredTicks != 20 ? configuredTicks : legacyTicks));
+            if (mc.player.getItemUseTime() >= required) {
+                mc.interactionManager.stopUsingItem(mc.player);
+                mc.options.useKey.setPressed(false);
+            }
+        }
     }
 
     private static void fastBow(MinecraftClient mc, Module m) {
@@ -899,10 +926,13 @@ public final class AbyssModuleRuntime {
         long now = System.currentTimeMillis();
         int minCps = Math.max(1, settingNumber(m, "MinCPS", settingNumber(m, "CPS", 12)));
         int maxCps = Math.max(minCps, settingNumber(m, "MaxCPS", minCps));
-        int cps = settingBool(m, "Randomize", true)
+        boolean jitterClick = settingBool(m, "JitterClick", false);
+        int cps = (settingBool(m, "Randomize", true) || jitterClick)
             ? ThreadLocalRandom.current().nextInt(minCps, maxCps + 1) : maxCps;
         if (now < nextAutoClickAt) return;
-        nextAutoClickAt = now + Math.max(1, 1000L / cps);
+        long interval = Math.max(1, 1000L / cps);
+        if (jitterClick) interval += ThreadLocalRandom.current().nextInt(1, 9);
+        nextAutoClickAt = now + interval;
         boolean left = (button.equalsIgnoreCase("Left") || button.equalsIgnoreCase("Both")) && leftHeld;
         boolean right = (button.equalsIgnoreCase("Right") || button.equalsIgnoreCase("Both")) && rightHeld;
         if (left) {

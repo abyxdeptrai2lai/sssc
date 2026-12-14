@@ -11,7 +11,7 @@ public class AutoBow extends Module {
     public AutoBow() {
         super("AutoBow", "AutoBow (PVP)", Category.PVP);
         addSetting(Setting.number("ChargeTicks", 20, 4, 22, 1));
-        addSetting(Setting.bool("AutoAimBow", false));
+        addSetting(Setting.bool("AutoAimBow", true));
         addSetting(Setting.bool("PredictTarget", true));
         setVietnamese("Tự bắn cung", "Tùy chỉnh chi tiết cho Tự bắn cung (AutoBow)");
     }
