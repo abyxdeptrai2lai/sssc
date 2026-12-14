@@ -22,6 +22,9 @@ public class ArmorHUD extends Module {
         return instance != null && instance.isEnabled();
     }
 
+    public boolean showDurability() { return getSetting("ShowDurability").isEnabled(); }
+    public boolean verticalLayout() { return "Vertical".equals(getSetting("Orientation").getMode()); }
+
     private Setting addAndReturn(Setting s) {
         addSetting(s);
         return s;
