@@ -9,6 +9,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.AxeItem;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.BowItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.SwordItem;
@@ -47,6 +49,8 @@ public final class AbyssModuleRuntime {
             if (module == null || !module.isEnabled()) continue;
             switch (module.getName()) {
                 case "AimAssist" -> aimAssist(mc, module);
+                case "AutoBow" -> autoBow(mc, module);
+                case "CriticalHits" -> criticalHits(mc, module);
                 case "AutoClicker" -> autoClicker(mc, module);
                 case "AutoAxe" -> autoAxe(mc, module);
                 case "AutoSword" -> autoSword(mc, module);
@@ -61,6 +65,9 @@ public final class AbyssModuleRuntime {
                 case "Jesus" -> jesus(mc, module);
                 case "SafeWalk" -> safeWalk(mc, module);
                 case "OffhandGap" -> offhandGap(mc, module);
+                case "AutoTrap" -> autoTrap(mc, module);
+                case "Surround" -> surround(mc, module);
+                case "HoleFiller" -> holeFiller(mc, module);
             }
         }
         if (pressedSneak && !isEnabled(manager, "SafeWalk")) {
@@ -77,7 +84,8 @@ public final class AbyssModuleRuntime {
         if (settingBool(m, "RequireWeapon", true) && !isWeapon(mc.player.getMainHandStack())) return;
         if (settingBool(m, "ClickAimOnly", false) && !mc.options.attackKey.isPressed()) return;
         PlayerEntity target = CombatUtils.getBestTarget(6.0, "Distance");
-        if (target == null || (settingBool(m, "CheckLineOfSight", true) && !mc.player.canSee(target))) return;
+        if (target == null || isBot(mc, target)
+                || (settingBool(m, "CheckLineOfSight", true) && !mc.player.canSee(target))) return;
         float[] rotation = RotationUtils.getRotations(target);
         float yawDelta = RotationUtils.wrapDegrees(rotation[0] - mc.player.getYaw());
         float pitchDelta = RotationUtils.wrapDegrees(rotation[1] - mc.player.getPitch());
@@ -87,6 +95,33 @@ public final class AbyssModuleRuntime {
         float pitchStep = Math.max(0.1f, settingNumber(m, "VerticalAimSpeed", 4) * 0.12f);
         mc.player.setYaw(mc.player.getYaw() + clamp(yawDelta, -yawStep, yawStep));
         mc.player.setPitch(mc.player.getPitch() + clamp(pitchDelta, -pitchStep, pitchStep));
+    }
+
+    private static void autoBow(MinecraftClient mc, Module m) {
+        if (!(mc.player.getMainHandStack().getItem() instanceof BowItem)
+                || !settingBool(m, "AutoAimBow", false)) return;
+        PlayerEntity target = CombatUtils.getBestTarget(32.0, "Distance");
+        if (target == null || isBot(mc, target) || !mc.player.canSee(target)) return;
+        float[] rotation = RotationUtils.getRotations(target);
+        float yawDelta = RotationUtils.wrapDegrees(rotation[0] - mc.player.getYaw());
+        float pitchDelta = RotationUtils.wrapDegrees(rotation[1] - mc.player.getPitch());
+        mc.player.setYaw(mc.player.getYaw() + clamp(yawDelta, -3.0f, 3.0f));
+        mc.player.setPitch(mc.player.getPitch() + clamp(pitchDelta, -2.0f, 2.0f));
+    }
+
+    private static void criticalHits(MinecraftClient mc, Module m) {
+        if (!mc.options.attackKey.isPressed()
+                || !(mc.crosshairTarget instanceof EntityHitResult hit)
+                || !(hit.getEntity() instanceof LivingEntity target)
+                || !target.isAlive()) return;
+        if (settingBool(m, "WeaponOnly", true) && !isWeapon(mc.player.getMainHandStack())) return;
+        if (settingBool(m, "OnlyWithSword", false)
+                && !(mc.player.getMainHandStack().getItem() instanceof SwordItem)) return;
+        if (settingBool(m, "PauseOnLiquid", true) && (mc.player.isTouchingWater() || mc.player.isInLava())) return;
+        if (settingBool(m, "PauseOnLadder", true) && mc.player.isClimbing()) return;
+        String mode = settingMode(m, "CritMode", "Jump");
+        if ("Packet".equalsIgnoreCase(mode) || !mc.player.isOnGround()) return;
+        mc.player.jump();
     }
 
     private static void autoClicker(MinecraftClient mc, Module m) {
@@ -297,6 +332,7 @@ public final class AbyssModuleRuntime {
                 || !(mc.crosshairTarget instanceof EntityHitResult hit)
                 || !(hit.getEntity() instanceof LivingEntity target)
                 || target == mc.player || !target.isAlive()) return;
+        if (target instanceof PlayerEntity playerTarget && isBot(mc, playerTarget)) return;
         if (mc.player.distanceTo(target) > settingNumber(m, "HitRange", 4)) return;
         if (settingBool(m, "IgnoreInvisible", true) && target.isInvisible()) return;
         if (settingBool(m, "CheckLineOfSight", true) && !mc.player.canSee(target)) return;
@@ -343,6 +379,8 @@ public final class AbyssModuleRuntime {
 
     private static void offhandGap(MinecraftClient mc, Module m) {
         if (mc.interactionManager == null || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+        if (mc.player.getOffHandStack().isOf(Items.GOLDEN_APPLE)
+                || mc.player.getOffHandStack().isOf(Items.ENCHANTED_GOLDEN_APPLE)) return;
         if (mc.player.getHealth() > settingNumber(m, "MinHealthToGap", settingNumber(m, "GapHealth", 14))) return;
         if (settingBool(m, "KeepTotem", true) && mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return;
         if (settingBool(m, "StopAtFullAbsorption", true) && mc.player.getAbsorptionAmount() >= 8.0f) return;
@@ -359,6 +397,114 @@ public final class AbyssModuleRuntime {
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 10 + (gapSlot - 9), mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
         }
+    }
+
+
+    private static void autoTrap(MinecraftClient mc, Module m) {
+        PlayerEntity target = CombatUtils.getBestTarget(settingNumber(m, "TargetRange", 5), "Distance");
+        if (target == null || isBot(mc, target) || mc.interactionManager == null) return;
+        BlockPos base = target.getBlockPos();
+        String shape = settingMode(m, "TrapShape", "FullCage");
+        int placed = 0;
+        int limit = settingNumber(m, "BlocksPerTick", 3);
+        for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            if (placed >= limit) break;
+            if (placeBlockAt(mc, base.offset(direction), settingBool(m, "OnlyObsidian", true))) placed++;
+        }
+        if ("FullCage".equalsIgnoreCase(shape) && placed < limit) {
+            for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                if (placed >= limit) break;
+                if (placeBlockAt(mc, base.up().offset(direction), settingBool(m, "OnlyObsidian", true))) placed++;
+            }
+        }
+        if ("HeadCover".equalsIgnoreCase(shape) && placed < limit) {
+            if (placeBlockAt(mc, base.up(2), settingBool(m, "OnlyObsidian", true))) placed++;
+        }
+    }
+
+    private static void surround(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || (settingBool(m, "OnlyOnGround", true) && !mc.player.isOnGround())
+                || (settingBool(m, "OnlySneak", false) && !mc.player.isSneaking())) return;
+        BlockPos base = mc.player.getBlockPos();
+        String type = settingMode(m, "BlockType", "Obsidian");
+        boolean obsidian = !"Any".equalsIgnoreCase(type) && !"EnderChest".equalsIgnoreCase(type);
+        int placed = 0;
+        int max = settingNumber(m, "BlocksPerTick", 4);
+        for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            if (placed >= max) break;
+            if (placeBlockAt(mc, base.offset(direction), obsidian)) placed++;
+        }
+    }
+
+    private static void holeFiller(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null) return;
+        int range = settingNumber(m, "HorizontalRange", settingNumber(m, "HoleRange", 4));
+        int max = settingNumber(m, "MaxPerTick", 2);
+        int placed = 0;
+        BlockPos center = mc.player.getBlockPos();
+        for (int dx = -range; dx <= range && placed < max; dx++) {
+            for (int dz = -range; dz <= range && placed < max; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                BlockPos pos = center.add(dx, 0, dz);
+                if (!mc.world.getBlockState(pos).isReplaceable()
+                        || !mc.world.getBlockState(pos.up()).isAir()
+                        || mc.world.getBlockState(pos.down()).isAir()) continue;
+                double distance = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                if (distance > (double)range * range) continue;
+                if (placeBlockAt(mc, pos, settingBool(m, "PreferObsidianHole", true))) placed++;
+            }
+        }
+    }
+
+    private static boolean placeBlockAt(MinecraftClient mc, BlockPos target, boolean obsidianOnly) {
+        if (mc.interactionManager == null || !mc.world.getBlockState(target).isReplaceable()) return false;
+        if (mc.player.squaredDistanceTo(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5) > 25.0) return false;
+        int slot = -1;
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = mc.player.getInventory().getStack(i);
+            if (stack.getItem() instanceof BlockItem && (!obsidianOnly
+                    || stack.isOf(Items.OBSIDIAN) || stack.isOf(Items.ENDER_CHEST))) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) return false;
+        int previous = mc.player.getInventory().selectedSlot;
+        mc.player.getInventory().selectedSlot = slot;
+        for (net.minecraft.util.math.Direction face : net.minecraft.util.math.Direction.values()) {
+            BlockPos neighbor = target.offset(face.getOpposite());
+            var neighborState = mc.world.getBlockState(neighbor);
+            if (neighborState.isReplaceable() || neighborState.getCollisionShape(mc.world, neighbor).isEmpty()) continue;
+            Vec3d hitPos = Vec3d.ofCenter(neighbor).add(
+                face.getOffsetX() * 0.5, face.getOffsetY() * 0.5, face.getOffsetZ() * 0.5);
+            BlockHitResult hit = new BlockHitResult(hitPos, face, neighbor, false);
+            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.getInventory().selectedSlot = previous;
+            return true;
+        }
+        mc.player.getInventory().selectedSlot = previous;
+        return false;
+    }
+
+    private static boolean isBot(MinecraftClient mc, PlayerEntity target) {
+        ModuleManager manager = ModuleManager.getInstance();
+        Module antiBot = null;
+        for (Module candidate : manager.getModules()) {
+            if (candidate != null && candidate.getName().equalsIgnoreCase("AntiBot")) { antiBot = candidate; break; }
+        }
+        if (antiBot == null || !antiBot.isEnabled()) return false;
+        if (target.isSpectator() || !target.isAlive()) return true;
+        if (settingBool(antiBot, "CheckInvisible", false) && target.isInvisible()) return true;
+        if (settingBool(antiBot, "CheckEntityAge", true)
+                && target.age < settingNumber(antiBot, "MinAliveTicks", 40)) return true;
+        if (settingBool(antiBot, "CheckTabList", true) && mc.getNetworkHandler() != null) {
+            var entry = mc.getNetworkHandler().getPlayerListEntry(target.getUuid());
+            if (entry == null) return true;
+            if (settingBool(antiBot, "IgnoreZeroPing", true)
+                    && settingBool(antiBot, "CheckPing", true) && entry.getLatency() <= 0) return true;
+        }
+        return false;
     }
 
     private static int findHotbarItem(MinecraftClient mc, Class<?> itemType) {
