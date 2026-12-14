@@ -13,15 +13,15 @@ public class Zoom extends Module {
     private final Setting smoothCameraSetting = addAndReturn(Setting.bool("SmoothCamera", true));
     private final Setting mouseWheelAdjustSetting = addAndReturn(Setting.bool("MouseWheelAdjust", true));
 
-    private boolean holdingC = false;
+    private boolean holdingB = false;
     private double dynamicFactor = 0.25;
     private double currentMultiplier = 1.0;
     private boolean savedSmoothCamera = false;
     private boolean modifiedSmoothCamera = false;
 
     public Zoom() {
-        super("Zoom", "Hold C to zoom in smoothly (adjust with scroll wheel)", Category.ESP);
-        setVietnamese("Phóng to (Đè C)", "Đè giữ phím C để phóng to góc nhìn, thả phím để thoát");
+        super("Zoom", "Hold B to zoom in smoothly (adjust with scroll wheel)", Category.ESP);
+        setVietnamese("Phóng to (Đè B)", "Đè giữ phím B để phóng to góc nhìn, thả phím để thoát");
         instance = this;
     }
 
@@ -44,22 +44,22 @@ public class Zoom extends Module {
             return false;
         }
         long handle = mc.getWindow().getHandle();
-        return GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_C) == GLFW.GLFW_PRESS;
+        return GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_B) == GLFW.GLFW_PRESS;
     }
 
     public float getFovMultiplier(float original) {
         double targetMult;
         if (isZoomActive()) {
             double baseFactor = zoomFactorPctSetting.getValue() / 100.0;
-            if (!holdingC) {
-                holdingC = true;
+            if (!holdingB) {
+                holdingB = true;
                 dynamicFactor = MathHelper.clamp(baseFactor, 0.05, 0.85);
                 applySmoothCameraIfNeeded(true);
             }
             targetMult = MathHelper.clamp(dynamicFactor, 0.05, 0.95);
         } else {
-            if (holdingC) {
-                holdingC = false;
+            if (holdingB) {
+                holdingB = false;
                 restoreSmoothCameraIfNeeded();
             }
             targetMult = 1.0;
@@ -91,7 +91,7 @@ public class Zoom extends Module {
 
     @Override
     protected void onDisable() {
-        holdingC = false;
+        holdingB = false;
         currentMultiplier = 1.0;
         restoreSmoothCameraIfNeeded();
     }
@@ -99,20 +99,20 @@ public class Zoom extends Module {
     @Override
     public void onTick() {
         if (mc == null || mc.player == null || mc.currentScreen != null || mc.getWindow() == null) {
-            if (holdingC) {
-                holdingC = false;
+            if (holdingB) {
+                holdingB = false;
                 restoreSmoothCameraIfNeeded();
             }
             return;
         }
         long handle = mc.getWindow().getHandle();
-        boolean pressed = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_C) == GLFW.GLFW_PRESS;
-        if (pressed && !holdingC) {
-            holdingC = true;
+        boolean pressed = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_B) == GLFW.GLFW_PRESS;
+        if (pressed && !holdingB) {
+            holdingB = true;
             dynamicFactor = MathHelper.clamp(zoomFactorPctSetting.getValue() / 100.0, 0.05, 0.85);
             applySmoothCameraIfNeeded(true);
-        } else if (!pressed && holdingC) {
-            holdingC = false;
+        } else if (!pressed && holdingB) {
+            holdingB = false;
             restoreSmoothCameraIfNeeded();
         }
     }
