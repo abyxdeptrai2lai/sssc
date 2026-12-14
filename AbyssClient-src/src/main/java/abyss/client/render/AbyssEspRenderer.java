@@ -219,16 +219,60 @@ public class AbyssEspRenderer {
                 if (playerEspOn && e instanceof PlayerEntity
                         && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
                             numberSetting(playerEspModule, "MaxRange", 64),
-                            Math.min(numberSetting(playerEspModule, "MaxDistance", 96), numberSetting(playerEspModule, "PlayerEspMaxDist", 80))), 2)) {
+                            Math.min(numberSetting(playerEspModule, "MaxDistance", 96),
+                                     numberSetting(playerEspModule, "PlayerEspMaxDist", 80))), 2)) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
-                    if (boolSetting(playerEspModule, "ShowBox", true)) {
-                        addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                            (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                    boolean showPlayerBox = boolSetting(playerEspModule, "ShowBox", true)
+                        && boolSetting(playerEspModule, "PlayerBox3D", true);
+                    String renderMode = modeSetting(playerEspModule, "RenderMode", "Box");
+                    String boxStyle = modeSetting(playerEspModule, "BoxStyle", "FullBox");
+                    boolean cornerMode = "Corner".equals(renderMode) || "Both".equals(renderMode)
+                        || "Corner".equals(boxStyle) || "2D".equals(boxStyle);
+                    boolean fullMode = !"Corner".equals(renderMode)
+                        && !"Corner".equals(boxStyle) && !"2D".equals(boxStyle);
+                    float playerRed = boolSetting(playerEspModule, "HighlightEnemyBlue", false) ? 0.10f : 0.10f;
+                    float playerGreen = boolSetting(playerEspModule, "HighlightEnemyBlue", false) ? 0.35f : 0.95f;
+                    float playerBlue = 1.00f;
+
+                    if (showPlayerBox) {
+                        RenderSystem.lineWidth(Math.max(1.0f, Math.min(5.0f,
+                            numberSetting(playerEspModule, "LineWidth", 1))));
+                        if (fullMode) {
+                            addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                                (float) b.maxX, (float) b.maxY, (float) b.maxZ,
+                                playerRed, playerGreen, playerBlue, 0.95f);
+                        }
+                        if (cornerMode) {
+                            addCornerBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                                (float) b.maxX, (float) b.maxY, (float) b.maxZ,
+                                playerRed, playerGreen, playerBlue, 0.95f);
+                        }
                     }
-                    if (boolSetting(playerEspModule, "ShowTracer", false)) {
+
+                    boolean showPlayerTracer = boolSetting(playerEspModule, "ShowTracer", false)
+                        || boolSetting(playerEspModule, "Tracers", false)
+                        || boolSetting(playerEspModule, "PlayerTracerLine", false);
+                    if (showPlayerTracer) {
                         Vec3d center = b.getCenter();
                         addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                            (float) center.x, (float) center.y, (float) center.z, 0.10f, 0.95f, 1.00f, 0.9f);
+                            (float) center.x, (float) center.y, (float) center.z,
+                            playerRed, playerGreen, playerBlue, 0.9f);
+                    }
+
+                    boolean showPlayerHealth = boolSetting(playerEspModule, "ShowHealth", true)
+                        && boolSetting(playerEspModule, "HealthBar", true)
+                        && boolSetting(playerEspModule, "PlayerHealthBar", true);
+                    if (showPlayerHealth && e instanceof LivingEntity playerLiving
+                            && playerLiving.getMaxHealth() > 0.0f) {
+                        float healthRatio = Math.max(0.0f, Math.min(1.0f,
+                            playerLiving.getHealth() / playerLiving.getMaxHealth()));
+                        float hx = (float) b.minX - 0.08f;
+                        float hz = (float) b.minZ;
+                        addLine(lines, mat, hx, (float) b.minY, hz,
+                            hx, (float) b.maxY, hz, 0.85f, 0.12f, 0.12f, 0.95f);
+                        addLine(lines, mat, hx, (float) b.minY, hz,
+                            hx, (float) (b.minY + (b.maxY - b.minY) * healthRatio), hz,
+                            0.15f, 1.0f, 0.2f, 1.0f);
                     }
                 }
 
@@ -659,6 +703,47 @@ public class AbyssEspRenderer {
         buf.vertex(mat, x2, y2, z1).color(r, g, b, a);
         buf.vertex(mat, x2, y2, z2).color(r, g, b, a);
         buf.vertex(mat, x2, y1, z2).color(r, g, b, a);
+    }
+
+    private static String modeSetting(Module module, String name, String fallback) {
+        Setting setting = module == null ? null : module.getSetting(name);
+        return setting == null ? fallback : setting.getMode();
+    }
+
+    private static void addCornerBoxLines(BufferBuilder buf, Matrix4f mat,
+            float x1, float y1, float z1, float x2, float y2, float z2,
+            float r, float g, float b, float a) {
+        float sx = Math.max(0.04f, (x2 - x1) * 0.25f);
+        float sy = Math.max(0.04f, (y2 - y1) * 0.25f);
+        float sz = Math.max(0.04f, (z2 - z1) * 0.25f);
+
+        // Bottom four corners.
+        addLine(buf, mat, x1, y1, z1, x1 + sx, y1, z1, r, g, b, a);
+        addLine(buf, mat, x1, y1, z1, x1, y1 + sy, z1, r, g, b, a);
+        addLine(buf, mat, x1, y1, z1, x1, y1, z1 + sz, r, g, b, a);
+        addLine(buf, mat, x2, y1, z1, x2 - sx, y1, z1, r, g, b, a);
+        addLine(buf, mat, x2, y1, z1, x2, y1 + sy, z1, r, g, b, a);
+        addLine(buf, mat, x2, y1, z1, x2, y1, z1 + sz, r, g, b, a);
+        addLine(buf, mat, x1, y1, z2, x1 + sx, y1, z2, r, g, b, a);
+        addLine(buf, mat, x1, y1, z2, x1, y1 + sy, z2, r, g, b, a);
+        addLine(buf, mat, x1, y1, z2, x1, y1, z2 - sz, r, g, b, a);
+        addLine(buf, mat, x2, y1, z2, x2 - sx, y1, z2, r, g, b, a);
+        addLine(buf, mat, x2, y1, z2, x2, y1 + sy, z2, r, g, b, a);
+        addLine(buf, mat, x2, y1, z2, x2, y1, z2 - sz, r, g, b, a);
+
+        // Top four corners.
+        addLine(buf, mat, x1, y2, z1, x1 + sx, y2, z1, r, g, b, a);
+        addLine(buf, mat, x1, y2, z1, x1, y2 - sy, z1, r, g, b, a);
+        addLine(buf, mat, x1, y2, z1, x1, y2, z1 + sz, r, g, b, a);
+        addLine(buf, mat, x2, y2, z1, x2 - sx, y2, z1, r, g, b, a);
+        addLine(buf, mat, x2, y2, z1, x2, y2 - sy, z1, r, g, b, a);
+        addLine(buf, mat, x2, y2, z1, x2, y2, z1 + sz, r, g, b, a);
+        addLine(buf, mat, x1, y2, z2, x1 + sx, y2, z2, r, g, b, a);
+        addLine(buf, mat, x1, y2, z2, x1, y2 - sy, z2, r, g, b, a);
+        addLine(buf, mat, x1, y2, z2, x1, y2, z2 - sz, r, g, b, a);
+        addLine(buf, mat, x2, y2, z2, x2 - sx, y2, z2, r, g, b, a);
+        addLine(buf, mat, x2, y2, z2, x2, y2 - sy, z2, r, g, b, a);
+        addLine(buf, mat, x2, y2, z2, x2, y2, z2 - sz, r, g, b, a);
     }
 
     private static void addBoxLines(BufferBuilder buf, Matrix4f mat, float x1, float y1, float z1, float x2, float y2, float z2, float r, float g, float b, float a) {
