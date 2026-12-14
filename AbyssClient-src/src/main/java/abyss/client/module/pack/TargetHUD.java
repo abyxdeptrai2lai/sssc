@@ -8,27 +8,24 @@ public class TargetHUD extends Module {
     private static TargetHUD instance;
     private final Setting s0 = addAndReturn(Setting.bool("ShowArmor", true));
     private final Setting s1 = addAndReturn(Setting.bool("ShowHealthBar", true));
+    private final Setting showDistanceSetting = addAndReturn(Setting.bool("ShowDistance", true));
+    private final Setting hudPosX = addAndReturn(Setting.number("HudPosX", 120, 0, 800, 10));
+    private final Setting hudPosY = addAndReturn(Setting.number("HudPosY", 120, 0, 500, 10));
 
     public TargetHUD() {
         super("TargetHUD", "TargetHUD (ESP)", Category.ESP);
         instance = this;
         addSetting(Setting.bool("ShowPops", true));
-        addSetting(Setting.bool("ShowDistance", true));
-        addSetting(Setting.number("HudPosX", 120, 0, 800, 10));
-        addSetting(Setting.number("HudPosY", 120, 0, 500, 10));
-        setVietnamese("Bảng mục tiêu", "Tùy chỉnh chi tiết cho Bảng mục tiêu (TargetHUD)");
+        setVietnamese("Bảng mục tiêu", "Hiển thị thông tin thực thể đang ngắm");
     }
 
     public static TargetHUD getInstance() { return instance; }
-
-    public static boolean isActive() {
-        return instance != null && instance.isEnabled();
-    }
-
-    public int getHudX() { return getSetting("HudPosX").getValue(); }
-    public int getHudY() { return getSetting("HudPosY").getValue(); }
-    public boolean showHealthBar() { return getSetting("ShowHealthBar").isEnabled(); }
-    public boolean showDistance() { return getSetting("ShowDistance").isEnabled(); }
+    public static boolean isActive() { return instance != null && instance.isEnabled(); }
+    public int getHudX() { return hudPosX.getValue(); }
+    public int getHudY() { return hudPosY.getValue(); }
+    public boolean showArmor() { return s0.isEnabled(); }
+    public boolean showHealthBar() { return s1.isEnabled(); }
+    public boolean showDistance() { return showDistanceSetting.isEnabled(); }
 
     private Setting addAndReturn(Setting s) {
         addSetting(s);
@@ -37,6 +34,6 @@ public class TargetHUD extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        // HUD is rendered by InGameHudMixin.
     }
 }
