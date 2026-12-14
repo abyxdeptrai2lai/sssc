@@ -14,6 +14,8 @@ import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
 import abyss.client.module.pack.TPSMeter;
+import abyss.client.module.pack.ChatCoords;
+import abyss.client.module.pack.Waypoints;
 import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -48,6 +50,11 @@ public class ClientPlayNetworkHandlerMixin {
                 && packet.getEntityId() == mc.player.getId()) {
             Velocity.applyPacketVelocity();
         }
+    }
+
+    @Inject(method = "sendChatMessage(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void abyss$handleChatCommands(String message, CallbackInfo ci) {
+        if (ChatCoords.processOutgoing(message) || Waypoints.processCommand(message)) ci.cancel();
     }
 
     @Inject(method = "onWorldTimeUpdate(Lnet/minecraft/network/packet/s2c/play/WorldTimeUpdateS2CPacket;)V", at = @At("TAIL"), require = 0)

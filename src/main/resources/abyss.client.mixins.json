@@ -9,6 +9,7 @@
     "LowFireOverlayMixin",
     "ClientPlayerEntityMixin",
     "AbyssHudMixin",
+    "EntityHitboxExpandMixin",
     "ChatHudMixin",
     "SoundSystemMixin",
     "NoSwingClientMixin",

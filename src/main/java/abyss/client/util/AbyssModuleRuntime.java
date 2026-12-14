@@ -2,6 +2,21 @@ package abyss.client.util;
 
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
+import abyss.client.module.pack.AntiBot;
+import abyss.client.util.CombatUtils;
+import abyss.client.util.RotationUtils;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.mob.CreeperEntity;
+import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.item.AxeItem;
+import net.minecraft.item.SwordItem;
+import net.minecraft.item.BowItem;
+import net.minecraft.util.hit.EntityHitResult;
+import java.util.concurrent.ThreadLocalRandom;
 import abyss.client.ui.Setting;
 import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
@@ -42,6 +57,14 @@ public final class AbyssModuleRuntime {
     private static int selfTrapDelay;
     private static int holeFillerDelay;
     private static final Set<String> dupeWarnings = new HashSet<>();
+    private static boolean pressedShield;
+    private static int autoWeaponPrevious = -1;
+    private static int autoWeaponSelected = -1;
+    private static int bowSpamTicks;
+    private static long nextBowSpamAt;
+    private static long nextAutoClickAt;
+    private static int autoClickBurstCount;
+    private static int autoClickPauseTicks;
 
     private AbyssModuleRuntime() {}
 
@@ -98,6 +121,16 @@ public final class AbyssModuleRuntime {
                 switch (module.getName()) {
                     case "AutoTool" -> autoTool(mc, module);
                     case "AutoMine" -> autoMine(mc, module);
+                    case "AimAssist" -> aimAssist(mc, module);
+                    case "AutoShield" -> autoShield(mc, module);
+                    case "AutoSword" -> autoSword(mc, module);
+                    case "AutoAxe" -> autoAxe(mc, module);
+                    case "AutoBow" -> autoBow(mc, module);
+                    case "BowSpam" -> bowSpam(mc, module);
+                    case "AutoClicker" -> autoClicker(mc, module);
+                    case "CriticalHits" -> criticalHits(mc, module);
+                    case "TriggerBot" -> triggerBot(mc, module);
+                    case "Burrow" -> burrow(mc, module);
                     case "AutoLog" -> autoLog(mc, module);
                     case "AutoRespawn" -> autoRespawn(mc, module);
                     case "AutoReplenish" -> autoReplenish(mc, module);
@@ -123,6 +156,17 @@ public final class AbyssModuleRuntime {
         }
         if (autoToolPrevious >= 0 && !isEnabled(manager, "AutoTool")) {
             restoreAutoTool(mc);
+        }
+        if (autoWeaponPrevious >= 0 && !isEnabled(manager, "AutoSword") && !isEnabled(manager, "AutoAxe")) {
+            restoreAutoWeapon(mc);
+        }
+        if (pressedShield && !isEnabled(manager, "AutoShield")) {
+            mc.options.useKey.setPressed(false);
+            pressedShield = false;
+        }
+        if (!isEnabled(manager, "BowSpam") && mc.options != null) {
+            mc.options.useKey.setPressed(false);
+            bowSpamTicks = 0;
         }
     }
 
@@ -517,6 +561,332 @@ public final class AbyssModuleRuntime {
                 mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45,
                 mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+        }
+    }
+
+
+    private static PlayerEntity getCombatTarget(MinecraftClient mc, double range, boolean requireSight) {
+        PlayerEntity target = CombatUtils.getBestTarget(range, "Distance");
+        if (target == null || AntiBot.isBot(mc, target)) return null;
+        if (requireSight && !mc.player.canSee(target)) return null;
+        return target;
+    }
+
+    private static boolean isWeapon(ItemStack stack) {
+        return stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem
+            || stack.getItem() instanceof BowItem || stack.isOf(Items.CROSSBOW)
+            || stack.isOf(Items.TRIDENT);
+    }
+
+    private static void aimAssist(MinecraftClient mc, Module m) {
+        if (settingBool(m, "RequireWeapon", true) && !isWeapon(mc.player.getMainHandStack())) return;
+        if (settingBool(m, "ClickAimOnly", false) && !mc.options.attackKey.isPressed()) return;
+        PlayerEntity target = getCombatTarget(mc, 6.0, settingBool(m, "CheckLineOfSight", true));
+        if (target == null) return;
+
+        String part = settingMode(m, "AimPart", "Chest");
+        double targetY = switch (part) {
+            case "Head" -> target.getY() + target.getHeight() * 0.90;
+            case "Eyes" -> target.getY() + target.getEyeHeight();
+            case "Closest" -> target.getY() + target.getHeight() * 0.65;
+            default -> target.getY() + target.getHeight() * 0.55;
+        };
+        Vec3d diff = new Vec3d(target.getX(), targetY, target.getZ()).subtract(mc.player.getEyePos());
+        double horizontal = Math.hypot(diff.x, diff.z);
+        float wantedYaw = (float)Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90.0f;
+        float wantedPitch = (float)-Math.toDegrees(Math.atan2(diff.y, horizontal));
+        float yawDelta = RotationUtils.wrapDegrees(wantedYaw - mc.player.getYaw());
+        float pitchDelta = RotationUtils.wrapDegrees(wantedPitch - mc.player.getPitch());
+        float fov = settingNumber(m, "AimFov", 90);
+        if (Math.abs(yawDelta) > fov * 0.5f) return;
+        float yawStep = Math.max(0.1f, settingNumber(m, "HorizontalAimSpeed",
+            settingNumber(m, "YawSpeed", 6)) * 0.12f);
+        float pitchStep = Math.max(0.1f, settingNumber(m, "VerticalAimSpeed",
+            settingNumber(m, "PitchSpeed", 4)) * 0.12f);
+        mc.player.setYaw(mc.player.getYaw() + clamp(yawDelta, -yawStep, yawStep));
+        mc.player.setPitch(mc.player.getPitch() + clamp(pitchDelta, -pitchStep, pitchStep));
+    }
+
+    private static void autoShield(MinecraftClient mc, Module m) {
+        boolean hasShield = mc.player.getMainHandStack().isOf(Items.SHIELD)
+            || mc.player.getOffHandStack().isOf(Items.SHIELD);
+        boolean threat = false;
+        if (hasShield && mc.currentScreen == null && !mc.player.isUsingItem()) {
+            double range = Math.max(2, settingNumber(m, "TriggerRange", 4));
+            for (Entity entity : mc.world.getOtherEntities(mc.player, mc.player.getBoundingBox().expand(range))) {
+                if (!entity.isAlive()) continue;
+                double distanceSq = mc.player.squaredDistanceTo(entity);
+                if (distanceSq > range * range) continue;
+                if (settingBool(m, "BlockArrows", true) && entity instanceof ProjectileEntity) {
+                    threat = true;
+                    break;
+                }
+                if (settingBool(m, "BlockExplosions", true)
+                        && (entity instanceof EndCrystalEntity || entity instanceof CreeperEntity)) {
+                    threat = true;
+                    break;
+                }
+                if (settingBool(m, "BlockMelee", true)
+                        && (entity instanceof HostileEntity || entity instanceof PlayerEntity)) {
+                    threat = true;
+                    break;
+                }
+            }
+        }
+        boolean shouldBlock = hasShield && threat
+            && mc.player.getHealth() <= settingNumber(m, "HealthTrigger", 12);
+        if (shouldBlock) {
+            mc.options.useKey.setPressed(true);
+            pressedShield = true;
+        } else if (pressedShield) {
+            mc.options.useKey.setPressed(false);
+            pressedShield = false;
+        }
+    }
+
+    private static void autoSword(MinecraftClient mc, Module m) {
+        boolean attacking = mc.options.attackKey.isPressed()
+            && mc.crosshairTarget instanceof EntityHitResult hit
+            && hit.getEntity() instanceof LivingEntity target && target.isAlive()
+            && ( !(target instanceof PlayerEntity) || !settingBool(m, "PlayersOnly", true)
+                || target instanceof PlayerEntity);
+        if (attacking && mc.crosshairTarget instanceof EntityHitResult hit
+                && hit.getEntity() instanceof PlayerEntity playerTarget
+                && AntiBot.isBot(mc, playerTarget)) attacking = false;
+        if (attacking) {
+            int slot = findBestSwordSlot(mc);
+            if (slot >= 0 && slot != mc.player.getInventory().selectedSlot) {
+                rememberAutoWeaponSlot(mc);
+                autoWeaponSelected = slot;
+                mc.player.getInventory().selectedSlot = slot;
+            }
+        } else if ((settingBool(m, "ReturnSlot", true) || settingBool(m, "SwitchBackOnIdle", false))
+                && autoWeaponPrevious >= 0) {
+            restoreAutoWeapon(mc);
+        }
+    }
+
+    private static int findBestSwordSlot(MinecraftClient mc) {
+        int bestSlot = -1;
+        int bestTier = -1;
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = mc.player.getInventory().getStack(slot);
+            int tier = stack.isOf(Items.NETHERITE_SWORD) ? 6
+                : stack.isOf(Items.DIAMOND_SWORD) ? 5
+                : stack.isOf(Items.IRON_SWORD) ? 4
+                : stack.isOf(Items.GOLDEN_SWORD) ? 3
+                : stack.isOf(Items.STONE_SWORD) ? 2
+                : stack.isOf(Items.WOODEN_SWORD) ? 1 : -1;
+            if (tier > bestTier) { bestTier = tier; bestSlot = slot; }
+        }
+        return bestSlot;
+    }
+
+    private static void autoAxe(MinecraftClient mc, Module m) {
+        boolean shieldTarget = mc.crosshairTarget instanceof EntityHitResult hit
+            && hit.getEntity() instanceof PlayerEntity target && target.isBlocking();
+        if (!settingBool(m, "BreakShield", true) || !shieldTarget) {
+            if (autoWeaponPrevious >= 0 && settingBool(m, "ReturnSlot", true)
+                    && settingBool(m, "SwitchBackAfterHit", true)) restoreAutoWeapon(mc);
+            return;
+        }
+        int slot = findBestAxeSlot(mc);
+        if (slot >= 0 && slot != mc.player.getInventory().selectedSlot) {
+            rememberAutoWeaponSlot(mc);
+            autoWeaponSelected = slot;
+            mc.player.getInventory().selectedSlot = slot;
+        }
+    }
+
+    private static int findBestAxeSlot(MinecraftClient mc) {
+        int bestSlot = -1;
+        int bestTier = -1;
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = mc.player.getInventory().getStack(slot);
+            int tier = stack.isOf(Items.NETHERITE_AXE) ? 6
+                : stack.isOf(Items.DIAMOND_AXE) ? 5
+                : stack.isOf(Items.IRON_AXE) ? 4
+                : stack.isOf(Items.GOLDEN_AXE) ? 3
+                : stack.isOf(Items.STONE_AXE) ? 2
+                : stack.isOf(Items.WOODEN_AXE) ? 1 : -1;
+            if (tier > bestTier) { bestTier = tier; bestSlot = slot; }
+        }
+        return bestSlot;
+    }
+
+    private static void rememberAutoWeaponSlot(MinecraftClient mc) {
+        if (autoWeaponPrevious < 0) autoWeaponPrevious = mc.player.getInventory().selectedSlot;
+    }
+
+    private static void restoreAutoWeapon(MinecraftClient mc) {
+        if (autoWeaponPrevious >= 0 && mc.player != null) {
+            if (mc.player.getInventory().selectedSlot == autoWeaponSelected) {
+                mc.player.getInventory().selectedSlot = autoWeaponPrevious;
+            }
+            autoWeaponPrevious = -1;
+            autoWeaponSelected = -1;
+        }
+    }
+
+    private static void autoBow(MinecraftClient mc, Module m) {
+        if (!(mc.player.getMainHandStack().getItem() instanceof BowItem)
+                || !settingBool(m, "AutoAimBow", settingBool(m, "AimTarget", true))) return;
+        PlayerEntity target = getCombatTarget(mc, 32.0, true);
+        if (target == null) return;
+        Vec3d targetPos = target.getPos().add(0, target.getHeight() * 0.75, 0);
+        if (settingBool(m, "PredictTarget", true)) {
+            targetPos = targetPos.add(target.getVelocity().multiply(0.75));
+        }
+        Vec3d diff = targetPos.subtract(mc.player.getEyePos());
+        double horizontal = Math.hypot(diff.x, diff.z);
+        float yaw = (float)Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90.0f;
+        float pitch = (float)-Math.toDegrees(Math.atan2(diff.y, horizontal));
+        mc.player.setYaw(mc.player.getYaw() + clamp(RotationUtils.wrapDegrees(yaw - mc.player.getYaw()), -3.0f, 3.0f));
+        mc.player.setPitch(mc.player.getPitch() + clamp(RotationUtils.wrapDegrees(pitch - mc.player.getPitch()), -2.0f, 2.0f));
+    }
+
+    private static void bowSpam(MinecraftClient mc, Module m) {
+        if (mc.currentScreen != null || mc.interactionManager == null) return;
+        if (settingBool(m, "OnlyWhenMoving", false)
+                && mc.player.forwardSpeed == 0.0f && mc.player.sidewaysSpeed == 0.0f) return;
+        if (settingBool(m, "RequireTarget", false) && getCombatTarget(mc, 32.0, true) == null) return;
+        if (!(mc.player.getMainHandStack().getItem() instanceof BowItem)) {
+            if (settingBool(m, "AutoSwitch", false)) {
+                int bowSlot = -1;
+                for (int i = 0; i < 9; i++) {
+                    if (mc.player.getInventory().getStack(i).getItem() instanceof BowItem) { bowSlot = i; break; }
+                }
+                if (bowSlot >= 0) mc.player.getInventory().selectedSlot = bowSlot;
+            }
+            if (!(mc.player.getMainHandStack().getItem() instanceof BowItem)) return;
+        }
+        long now = System.currentTimeMillis();
+        if (now < nextBowSpamAt) return;
+        if (!mc.player.isUsingItem()) {
+            mc.options.useKey.setPressed(true);
+            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+            bowSpamTicks = 0;
+        } else if (mc.player.getActiveItem().getItem() instanceof BowItem) {
+            bowSpamTicks++;
+            int release = Math.max(1, settingNumber(m, "ReleaseTicks", 3));
+            if (bowSpamTicks >= release) {
+                mc.interactionManager.stopUsingItem(mc.player);
+                mc.options.useKey.setPressed(false);
+                nextBowSpamAt = now + 250L;
+                bowSpamTicks = 0;
+            }
+        }
+    }
+
+    private static void autoClicker(MinecraftClient mc, Module m) {
+        if (mc.currentScreen != null || mc.interactionManager == null) return;
+        if (settingBool(m, "PauseWhenEating", true) && mc.player.isUsingItem()) return;
+        if (settingBool(m, "PauseInInventory", true) && mc.currentScreen != null) return;
+        String button = settingMode(m, "ClickButton", "Left");
+        boolean leftHeld = mc.options.attackKey.isPressed();
+        boolean rightHeld = mc.options.useKey.isPressed();
+        if (settingBool(m, "OnlyHold", settingBool(m, "HoldToClick", true))
+                && !leftHeld && !rightHeld) return;
+        if (!leftHeld && !rightHeld) return;
+        if (autoClickPauseTicks > 0) { autoClickPauseTicks--; return; }
+        long now = System.currentTimeMillis();
+        int minCps = Math.max(1, settingNumber(m, "MinCPS", settingNumber(m, "CPS", 12)));
+        int maxCps = Math.max(minCps, settingNumber(m, "MaxCPS", minCps));
+        int cps = settingBool(m, "Randomize", true)
+            ? ThreadLocalRandom.current().nextInt(minCps, maxCps + 1) : maxCps;
+        if (now < nextAutoClickAt) return;
+        nextAutoClickAt = now + Math.max(1, 1000L / cps);
+        boolean left = (button.equalsIgnoreCase("Left") || button.equalsIgnoreCase("Both")) && leftHeld;
+        boolean right = (button.equalsIgnoreCase("Right") || button.equalsIgnoreCase("Both")) && rightHeld;
+        if (left) {
+            if (mc.crosshairTarget instanceof EntityHitResult hit) {
+                mc.interactionManager.attackEntity(mc.player, hit.getEntity());
+                mc.player.swingHand(Hand.MAIN_HAND);
+            } else if (mc.crosshairTarget instanceof BlockHitResult hit
+                    && !(settingBool(m, "BreakBlocksPause", true) && !mc.world.getBlockState(hit.getBlockPos()).isAir())) {
+                mc.interactionManager.updateBlockBreakingProgress(hit.getBlockPos(), hit.getSide());
+                mc.player.swingHand(Hand.MAIN_HAND);
+            }
+        }
+        if (right) {
+            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+            mc.player.swingHand(Hand.MAIN_HAND);
+        }
+        if (settingBool(m, "SmartBurst", true)) {
+            autoClickBurstCount++;
+            int length = Math.max(1, settingNumber(m, "BurstLength", 6));
+            if (autoClickBurstCount >= length) {
+                autoClickBurstCount = 0;
+                autoClickPauseTicks = settingNumber(m, "BurstPauseTicks", 2);
+            }
+        }
+    }
+
+    private static void criticalHits(MinecraftClient mc, Module m) {
+        if (!mc.options.attackKey.isPressed() || mc.player.isUsingItem()
+                || !(mc.crosshairTarget instanceof EntityHitResult hit)
+                || !(hit.getEntity() instanceof LivingEntity target) || !target.isAlive()) return;
+        if (settingBool(m, "WeaponOnly", true) && !isWeapon(mc.player.getMainHandStack())) return;
+        if (settingBool(m, "OnlyWithSword", false)
+                && !(mc.player.getMainHandStack().getItem() instanceof SwordItem)) return;
+        if (settingBool(m, "PauseOnLiquid", true)
+                && (mc.player.isTouchingWater() || mc.player.isInLava())) return;
+        if (settingBool(m, "PauseOnLadder", true) && mc.player.isClimbing()) return;
+        if (!mc.player.isOnGround()) return;
+        String mode = settingMode(m, "CritMode", "Jump");
+        if ("Packet".equalsIgnoreCase(mode)) return;
+        mc.player.jump();
+    }
+
+    private static void triggerBot(MinecraftClient mc, Module m) {
+        if (mc.currentScreen != null || mc.interactionManager == null
+                || !(mc.crosshairTarget instanceof EntityHitResult hit)
+                || !(hit.getEntity() instanceof LivingEntity target)
+                || target == mc.player || !target.isAlive()) return;
+        if (target instanceof PlayerEntity playerTarget && AntiBot.isBot(mc, playerTarget)) return;
+        double range = settingNumber(m, "HitRange", 4);
+        if (mc.player.distanceTo(target) > range) return;
+        if (settingBool(m, "IgnoreInvisible", true) && target.isInvisible()) return;
+        if (settingBool(m, "IgnoreTeammates", true) && target instanceof PlayerEntity player
+                && mc.player.getScoreboardTeam() != null
+                && mc.player.getScoreboardTeam() == player.getScoreboardTeam()) return;
+        if (settingBool(m, "RequireWeapon", false) && !isWeapon(mc.player.getMainHandStack())) return;
+        float[] rotation = RotationUtils.getRotations(target);
+        float yawDelta = Math.abs(RotationUtils.wrapDegrees(rotation[0] - mc.player.getYaw()));
+        float pitchDelta = Math.abs(RotationUtils.wrapDegrees(rotation[1] - mc.player.getPitch()));
+        int fov = settingNumber(m, "TriggerFov", 18);
+        if (yawDelta > fov || pitchDelta > fov) return;
+        if (settingBool(m, "CritOnly", settingBool(m, "OnlyWhenCritting", false))
+                && (mc.player.isOnGround() || mc.player.fallDistance <= 0.0f)) return;
+        int chance = Math.max(0, Math.min(100, settingNumber(m, "HitProbabilityPct", 100)));
+        if (ThreadLocalRandom.current().nextInt(100) >= chance) return;
+        long now = System.currentTimeMillis();
+        long delay = settingNumber(m, "ReactionMs", 40) + settingNumber(m, "ExtraDelayMs", 10)
+            + settingNumber(m, "TriggerDelayTicks", 0) * 50L;
+        if (now < nextTriggerAt) return;
+        nextTriggerAt = now + delay;
+        mc.interactionManager.attackEntity(mc.player, target);
+        mc.player.swingHand(Hand.MAIN_HAND);
+    }
+
+    private static void burrow(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null || !mc.player.isOnGround()) return;
+        BlockPos pos = mc.player.getBlockPos();
+        if (settingBool(m, "AutoCenter", true)) {
+            double targetX = pos.getX() + 0.5;
+            double targetZ = pos.getZ() + 0.5;
+            double dx = targetX - mc.player.getX();
+            double dz = targetZ - mc.player.getZ();
+            if (Math.abs(dx) > 0.02 || Math.abs(dz) > 0.02) {
+                mc.player.setPosition(mc.player.getX() + dx * 0.35, mc.player.getY(), mc.player.getZ() + dz * 0.35);
+                return;
+            }
+        }
+        String choice = settingMode(m, "BlockChoice", "Obsidian");
+        boolean obsidianOnly = choice.equalsIgnoreCase("Obsidian")
+            || settingBool(m, "UseObsidian", true);
+        if (placeBlockAt(mc, pos, obsidianOnly, true)) {
+            mc.player.setVelocity(mc.player.getVelocity().x, settingNumber(m, "RubberbandOffset", 3) * 0.1, mc.player.getVelocity().z);
         }
     }
 
