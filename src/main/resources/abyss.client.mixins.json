@@ -23,6 +23,7 @@
     "ClientPlayerEntityMixin",
     "PlayerSlowMixin",
     "ParticleManagerMixin",
+    "EntityRenderDispatcherMixin",
     "FastBreakBlockStateMixin",
     "FastBreakInteractionMixin",
     "RenderTickCounterMixin",

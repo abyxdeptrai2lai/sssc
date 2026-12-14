@@ -55,7 +55,8 @@ public final class AbyssHudRenderer {
 
     private static void renderArmor(DrawContext context, MinecraftClient mc, Module module) {
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-        boolean vertical = "Vertical".equalsIgnoreCase(settingMode(module, "Orientation", "Horizontal"));
+        boolean vertical = "Vertical".equalsIgnoreCase(settingMode(module, "Orientation", "Horizontal"))
+            || !settingBool(module, "HorizontalLayout", true);
         int x = 8;
         int y = 28;
         for (EquipmentSlot slot : slots) {
@@ -65,9 +66,11 @@ public final class AbyssHudRenderer {
                 continue;
             }
             context.drawItem(stack, x, y);
-            if (settingBool(module, "ShowDurability", true) && stack.getMaxDamage() > 0) {
+            if ((settingBool(module, "ShowDurability", true)
+                    && settingBool(module, "ShowDurabilityPct", true)) && stack.getMaxDamage() > 0) {
                 int remaining = Math.max(0, 100 - (stack.getDamage() * 100 / stack.getMaxDamage()));
-                int color = remaining <= 20 ? 0xFFFF5555 : 0xFF55FF55;
+                int color = settingBool(module, "WarnLowDurability", true) && remaining <= 20
+                    ? 0xFFFF5555 : 0xFF55FF55;
                 context.drawText(mc.textRenderer, remaining + "%", x - 1, y + 18, color, true);
             }
             if (vertical) y += 38; else x += 22;
