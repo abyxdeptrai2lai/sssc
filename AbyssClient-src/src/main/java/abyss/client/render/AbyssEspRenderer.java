@@ -6,6 +6,7 @@ import abyss.client.module.pack.BaseFinder;
 import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
 import abyss.client.module.pack.HealthTags;
+import abyss.client.module.pack.HoleESP;
 import abyss.client.module.pack.MobESP;
 import abyss.client.module.pack.ItemESP;
 import abyss.client.module.pack.ChestESP;
@@ -72,6 +73,7 @@ public class AbyssEspRenderer {
         BaseFinder baseFinder = null;
         PlayerESP playerEspModule = null;
         HealthTags healthTagsModule = null;
+        HoleESP holeEspModule = null;
         CrystalESP crystalEspModule = null;
         Tracers tracersModule = null;
         MobESP mobEspModule = null;
@@ -88,6 +90,7 @@ public class AbyssEspRenderer {
             else if (m instanceof BaseFinder bf) baseFinder = bf;
             else if (m instanceof PlayerESP p) playerEspModule = p;
             else if (m instanceof HealthTags healthTags) healthTagsModule = healthTags;
+            else if (m instanceof HoleESP holeEsp) holeEspModule = holeEsp;
             else if (m instanceof CrystalESP c) crystalEspModule = c;
             else if (m instanceof Tracers t) tracersModule = t;
             else if (m instanceof MobESP mob) mobEspModule = mob;
@@ -101,6 +104,7 @@ public class AbyssEspRenderer {
 
         boolean playerEspOn = playerEspModule != null;
         boolean healthTagsOn = healthTagsModule != null;
+        boolean holeEspOn = holeEspModule != null;
         boolean crystalEspOn = crystalEspModule != null;
         boolean tracersOn = tracersModule != null;
         boolean mobEspOn = mobEspModule != null;
@@ -110,7 +114,7 @@ public class AbyssEspRenderer {
         boolean spawnerEspOn = spawnerEspModule != null;
         boolean blockEspOn = blockEspModule != null;
         boolean bedEspOn = bedEspModule != null;
-        if (xray == null && baseFinder == null && !playerEspOn && !healthTagsOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !bedEspOn) return;
+        if (xray == null && baseFinder == null && !playerEspOn && !healthTagsOn && !holeEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !bedEspOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -126,7 +130,7 @@ public class AbyssEspRenderer {
         // Each block-based ESP also needs depth bypass; otherwise BedESP and
         // BlockESP disappear behind terrain while the entity ESPs remain visible.
         boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null
-            || playerEspOn || healthTagsOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn
+            || playerEspOn || healthTagsOn || holeEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn
             || chestEspOn || shulkerEspOn || spawnerEspOn || blockEspOn || bedEspOn;
         if (disableDepth) {
             RenderSystem.disableDepthTest();
@@ -331,6 +335,22 @@ public class AbyssEspRenderer {
                 }
             }
             try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
+        }
+
+        if (holeEspOn) {
+            List<Box> holes = holeEspModule.getFoundHoles();
+            if (holes != null && !holes.isEmpty()) {
+                BufferBuilder holeLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+                int count = Math.min(holes.size(), 300);
+                for (int i = 0; i < count; i++) {
+                    Box hole = holes.get(i);
+                    addBoxLines(holeLines, mat,
+                        (float) hole.minX, (float) hole.minY, (float) hole.minZ,
+                        (float) hole.maxX, (float) hole.maxY, (float) hole.maxZ,
+                        0.15f, 1.0f, 0.35f, 0.95f);
+                }
+                try { BufferRenderer.drawWithGlobalProgram(holeLines.end()); } catch (Exception ignored) {}
+            }
         }
 
         if (blockEspOn || bedEspOn) {
