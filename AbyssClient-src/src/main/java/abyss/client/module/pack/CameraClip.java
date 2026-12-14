@@ -12,7 +12,6 @@ public class CameraClip extends Module {
     public CameraClip() {
         super("CameraClip", "CameraClip (ESP)", Category.ESP);
         instance = this;
-        addSetting(Setting.number("CameraDistance", 4, 2, 12, 1));
         addSetting(Setting.bool("IgnoreBlocks", true));
         setVietnamese("Camera xuyên tường", "Tùy chỉnh chi tiết cho Camera xuyên tường (CameraClip)");
     }
