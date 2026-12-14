@@ -27,7 +27,8 @@
     "WorldMixin",
     "GameRendererMixin",
     "InGameHudMixin",
-    "ClientPlayNetworkHandlerMixin"
+    "ClientPlayNetworkHandlerMixin",
+    "SodiumBlockOcclusionCacheMixin"
   ],
   "injectors": {
     "defaultRequire": 1

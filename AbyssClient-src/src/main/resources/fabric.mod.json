@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "id": "abyssclient",
   "version": "${version}",
-  "name": "ABYSS CLIENT",
-  "description": "The Ultimate 1.21.1 Combat & Utility Client built for ABYX",
+  "name": "Abyss X Thunder",
+  "description": "Abyss X Thunder client for Minecraft 1.21.1 Fabric",
   "authors": [
     "ABYX"
   ],
   "contact": {
     "homepage": "https://github.com/abyxdeptrai2lai/pack"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "environment": "*",
   "entrypoints": {
     "main": [

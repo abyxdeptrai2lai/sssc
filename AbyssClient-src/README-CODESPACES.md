@@ -26,3 +26,10 @@ The included workflow builds on push, pull request, or manual run. Download the 
 
 ## Important
 This package preserves the supplied source code and adds Codespaces/CI build setup. It updates the Fabric API dependency to `0.116.19+1.21.1`. It does not claim that every pre-existing gameplay module is fixed or tested; the first build may reveal compile errors in the legacy source, which need to be fixed from the actual Gradle log.
+
+
+## Attribution and license
+
+Abyss X Thunder includes a Sodium Xray compatibility hook adapted for the MelaHack / ThunderHack Recode project.
+Original project: https://github.com/Umanvacw/MelaHack
+The inherited component is distributed under GNU GPL version 3. See the repository `LICENSE` file.
