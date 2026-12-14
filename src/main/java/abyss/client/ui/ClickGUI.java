@@ -40,38 +40,28 @@ public class ClickGUI extends Screen {
     private enum Group {
         COMBAT("Combat"),
         MOVEMENT("Movement"),
+        UTILITY("Utility"),
+        PLAYER("Player"),
         VISUALS("Visuals"),
         RENDER("Render"),
-        PLAYERS("Players"),
-        EXPLOITS("Exploits");
+        WORLD("World"),
+        EXPLOITS("Exploits"),
+        MISC("Misc");
 
         final String label;
         Group(String label) { this.label = label; }
     }
 
     private static final Set<String> MOVEMENT_MODULES = Set.of(
-        "flight", "speed", "autosprint", "autowalk", "scaffold", "elytrafly",
-        "boatfly", "jesus", "safewalk", "parkour", "nofall", "noslow",
-        "velocity", "antiknockback", "antivoid", "fastplace", "fastbreak",
-        "airplace", "timer", "cameraclip"
+        "flight", "freecam", "noslow"
     );
-
-    private static final Set<String> COMBAT_MODULES = Set.of("autototem", "offhandgap", "totempopcount");
-
-    private static final Set<String> PLAYER_MODULES = Set.of(
-        "playeresp", "nametags", "healthtags", "antibot", "middleclickfriend",
-        "autolog", "autorespawn", "autoreconnect", "chatcoords",
-        "autogg", "betterchat", "antiafk", "basefinder", "autoeat", "autototem",
-        "keypearl", "autobuff", "autoexp", "autohotbarrefill", "autoreplenish",
-        "inventorycleaner", "autotool", "autostart"
+    private static final Set<String> COMBAT_MODULES = Set.of(
+        "killaura", "autocrystal", "crystalaura", "anchoraura", "autototem", "reach"
     );
-
-    private static final Set<String> RENDER_MODULES = Set.of(
-        "fullbright", "lowfire", "nocrystalanim", "nooverlay", "noweather",
-        "timechanger", "targethud", "armorhud", "arraylisthud", "waypoints",
-        "soundfilter", "tpsmeter", "fpsboost", "zoom"
-    );
-
+    private static final Set<String> UTILITY_MODULES = Set.of("keypearl", "fastplace");
+    private static final Set<String> PLAYER_MODULES = Set.of("antiblindness");
+    private static final Set<String> VISUAL_MODULES = Set.of("zoom");
+    private static final Set<String> RENDER_MODULES = Set.of("fullbright", "fpsboost");
     private String activeTopTab = "Modules";
     private Group group = Group.COMBAT;
     private Module selected;
@@ -144,17 +134,14 @@ public class ClickGUI extends Screen {
 
     private boolean matchesGroup(Module module) {
         String name = module.getName().toLowerCase(Locale.ROOT);
-        Category original = module.getCategory();
         return switch (group) {
-            case COMBAT -> (original == Category.PVP && !MOVEMENT_MODULES.contains(name)) || COMBAT_MODULES.contains(name);
+            case COMBAT -> COMBAT_MODULES.contains(name);
             case MOVEMENT -> MOVEMENT_MODULES.contains(name);
-            case VISUALS -> original == Category.ESP && !PLAYER_MODULES.contains(name);
-            case RENDER -> RENDER_MODULES.contains(name)
-                || (original == Category.MISC && !PLAYER_MODULES.contains(name) && !RENDER_MODULES.contains(name));
-            case PLAYERS -> PLAYER_MODULES.contains(name)
-                || (original == Category.SURVIVAL && !MOVEMENT_MODULES.contains(name))
-                || (original == Category.ESP && PLAYER_MODULES.contains(name));
-            case EXPLOITS -> original == Category.EXPLOIT;
+            case UTILITY -> UTILITY_MODULES.contains(name);
+            case PLAYER -> PLAYER_MODULES.contains(name);
+            case VISUALS -> VISUAL_MODULES.contains(name);
+            case RENDER -> RENDER_MODULES.contains(name);
+            case WORLD, EXPLOITS, MISC -> false;
         };
     }
 
@@ -170,7 +157,7 @@ public class ClickGUI extends Screen {
 
         groupY = panelY + 72;
         gridX = panelX + 14;
-        gridY = panelY + 106;
+        gridY = panelY + 132;
         gridBottom = panelY + panelH - 10;
 
         settingsW = selected == null ? 0 : Math.min(280, Math.max(190, panelW / 3));
@@ -287,11 +274,15 @@ public class ClickGUI extends Screen {
         }
 
         int catX = panelX + 20;
-        String[] groupLabels = {"Combat", "Movement", "Visuals", "Render", "Players", "Exploits"};
+        int catRow = 0;
         for (Group item : Group.values()) {
-            int tabWidth = textRenderer.getWidth(item.label) + 28;
-            drawTab(c, item.label, catX, groupY, item == group);
-            catX += textRenderer.getWidth(item.label) + 31;
+            int tabWidth = textRenderer.getWidth(item.label) + 24;
+            if (catX + tabWidth > panelX + panelW - 16) {
+                catRow++;
+                catX = panelX + 20;
+            }
+            drawTab(c, item.label, catX, groupY + catRow * 27, item == group);
+            catX += tabWidth + 7;
         }
 
         if (listDirty) rebuildVisible();
@@ -458,19 +449,23 @@ public class ClickGUI extends Screen {
             }
         }
 
-        if (mouseY >= groupY && mouseY <= groupY + 25) {
-            int x = panelX + 20;
-            for (Group item : Group.values()) {
-                int w = textRenderer.getWidth(item.label) + 24;
-                if (mouseX >= x && mouseX <= x + w) {
-                    group = item;
-                    selected = null;
-                    settingsScroll = 0;
-                    listDirty = true;
-                    return true;
-                }
-                x += w + 7;
+        int groupRow = 0;
+        int groupX = panelX + 20;
+        for (Group item : Group.values()) {
+            int w = textRenderer.getWidth(item.label) + 24;
+            if (groupX + w > panelX + panelW - 16) {
+                groupRow++;
+                groupX = panelX + 20;
             }
+            int y = groupY + groupRow * 27;
+            if (mouseY >= y && mouseY <= y + 25 && mouseX >= groupX && mouseX <= groupX + w) {
+                group = item;
+                selected = null;
+                settingsScroll = 0;
+                listDirty = true;
+                return true;
+            }
+            groupX += w + 7;
         }
 
         if (selected != null && mouseX >= settingsX && mouseX <= settingsX + settingsW
