@@ -88,6 +88,11 @@ public class BaseFinder extends Module {
             || block == Blocks.BEACON;
     }
 
+    public boolean shouldRenderTracers() {
+        Setting setting = getSetting("TracerLines");
+        return setting == null ? tracerLines : setting.isEnabled();
+    }
+
     public List<BlockPos> getFoundBlocks() {
         if (!isEnabled()) return Collections.emptyList();
         rescanIfNeeded(false);
