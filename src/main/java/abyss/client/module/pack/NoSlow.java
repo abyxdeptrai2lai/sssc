@@ -6,7 +6,6 @@ import abyss.client.ui.Setting;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 
@@ -18,8 +17,7 @@ public class NoSlow extends Module {
         if (active.isEmpty()) return false;
         boolean food = active.contains(DataComponentTypes.FOOD);
         if (food && (enabled("NoSlowEat", true) || enabled("EatingNoSlow", true))) return true;
-        return active.isOf(Items.SHIELD)
-            && (enabled("NoSlowShield", true) || enabled("ShieldNoSlow", true));
+        return false;
     }
     public static boolean shouldCancelWebSlowdown(BlockState state) {
         return instance != null && instance.isEnabled() && state != null

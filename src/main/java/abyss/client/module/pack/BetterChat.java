@@ -10,6 +10,9 @@ public class BetterChat extends Module {
     private static String lastMessage = "";
     private static long lastMessageAt;
     public static boolean isActive() { return instance != null && instance.isEnabled(); }
+    public static int maxMessages(int vanillaLimit) {
+        return isActive() && enabled("InfiniteHistory") ? Math.max(vanillaLimit, 1000) : vanillaLimit;
+    }
     public static Text format(Text message) {
         if (!isActive() || message == null || !enabled("Timestamps")) return message;
         String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));

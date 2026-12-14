@@ -2,6 +2,7 @@ package abyss.client.mixin;
 
 import abyss.client.module.pack.AutoGG;
 import abyss.client.module.pack.BetterChat;
+import org.spongepowered.asm.mixin.injection.Constant;
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.network.message.MessageSignatureData;
 import net.minecraft.client.gui.hud.MessageIndicator;
@@ -13,6 +14,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChatHud.class)
 public class ChatHudMixin {
+    @org.spongepowered.asm.mixin.injection.ModifyConstant(
+        method = "addMessage(Lnet/minecraft/client/gui/hud/ChatHudLine;)V",
+        constant = @Constant(intValue = 100),
+        require = 0
+    )
+    private int abyss$extendChatHistory(int vanillaLimit) {
+        return BetterChat.maxMessages(vanillaLimit);
+    }
+
     @org.spongepowered.asm.mixin.injection.ModifyVariable(
             method = "addMessage(Lnet/minecraft/text/Text;)V", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
     private Text abyss$formatChat(Text message) { return BetterChat.format(message); }
