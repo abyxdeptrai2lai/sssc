@@ -182,14 +182,27 @@ public class AbyssEspRenderer {
             for (Entity e : mc.world.getEntities()) {
                 if (e == null || e == mc.player || !e.isAlive()) continue;
 
-                if (playerEspOn && e instanceof PlayerEntity && boolSetting(playerEspModule, "ShowBox", true)) {
+                if (playerEspOn && e instanceof PlayerEntity
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
+                            numberSetting(playerEspModule, "MaxRange", 64),
+                            numberSetting(playerEspModule, "MaxDistance", 96)), 2)) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
-                    addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                        (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                    if (boolSetting(playerEspModule, "ShowBox", true)) {
+                        addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                            (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                    }
+                    if (boolSetting(playerEspModule, "ShowTracer", false)) {
+                        Vec3d center = b.getCenter();
+                        addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            (float) center.x, (float) center.y, (float) center.z, 0.10f, 0.95f, 1.00f, 0.9f);
+                    }
                 }
 
-                if (crystalEspOn && e instanceof EndCrystalEntity) {
-                    Box b = e.getBoundingBox().expand(0.05);
+                if (crystalEspOn && e instanceof EndCrystalEntity
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
+                            numberSetting(crystalEspModule, "CrystalRange", 32),
+                            numberSetting(crystalEspModule, "MaxCrystalDist", 24)), 2)) {
+                    Box b = interpolatedBox(e, tickDelta).expand(0.05);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
                 }
@@ -212,11 +225,12 @@ public class AbyssEspRenderer {
                     }
                 }
 
-                if (itemEspOn && e instanceof ItemEntity
+                if (itemEspOn && e instanceof ItemEntity item
                         && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
                             numberSetting(itemEspModule, "ItemRange", 48),
-                            numberSetting(itemEspModule, "MaxItemDist", 48)), 2)) {
-                    Box b = e.getBoundingBox().expand(0.04);
+                            numberSetting(itemEspModule, "MaxItemDist", 48)), 2)
+                        && (!boolSetting(itemEspModule, "OnlyValuables", false) || isValuable(item))) {
+                    Box b = interpolatedBox(e, tickDelta).expand(0.04);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 1.0f, 1.0f, 1.0f, 0.95f);
                 }
@@ -263,13 +277,18 @@ public class AbyssEspRenderer {
                         BlockPos pos = be.getPos();
                         double distance = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
                         if (chestEspOn && be instanceof ChestBlockEntity
-                                && distance <= Math.pow(numberSetting(chestEspModule, "ChestRange", 48), 2)
+                                && distance <= Math.pow(Math.min(
+                                    numberSetting(chestEspModule, "ChestRange", 48),
+                                    numberSetting(chestEspModule, "ChestEspMaxDist", 64)), 2)
                                 && boolSetting(chestEspModule, "Chests", true)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.82f, 0.10f, 1.0f);
                         }
                         if (shulkerEspOn && be instanceof ShulkerBoxBlockEntity
-                                && distance <= Math.pow(numberSetting(shulkerEspModule, "MaxShulkerDist", 96), 2)) {
+                                && distance <= Math.pow(Math.min(
+                                    numberSetting(shulkerEspModule, "ShulkerRange", 48),
+                                    numberSetting(shulkerEspModule, "MaxShulkerDist", 96)), 2)
+                                && boolSetting(chestEspModule, "Shulkers", true)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
                         }
@@ -288,6 +307,15 @@ public class AbyssEspRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    private static boolean isValuable(ItemEntity item) {
+        if (item == null || item.getStack().isEmpty()) return false;
+        String id = net.minecraft.registry.Registries.ITEM.getId(item.getStack().getItem()).toString();
+        return id.contains("diamond") || id.contains("netherite") || id.contains("ancient_debris")
+            || id.contains("emerald") || id.contains("gold_ingot") || id.contains("iron_ingot")
+            || id.contains("totem_of_undying") || id.contains("enchanted_golden_apple")
+            || id.contains("shulker_box") || id.contains("elytra");
     }
 
     private static Box interpolatedBox(Entity entity, float tickDelta) {
