@@ -196,7 +196,7 @@ public class AbyssEspRenderer {
                 if (playerEspOn && e instanceof PlayerEntity
                         && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
                             numberSetting(playerEspModule, "MaxRange", 64),
-                            numberSetting(playerEspModule, "MaxDistance", 96)), 2)) {
+                            Math.min(numberSetting(playerEspModule, "MaxDistance", 96), numberSetting(playerEspModule, "PlayerEspMaxDist", 80))), 2)) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
                     if (boolSetting(playerEspModule, "ShowBox", true)) {
                         addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
@@ -299,6 +299,11 @@ public class AbyssEspRenderer {
                 if (show) {
                     addBoxLines(specialLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                         pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, r, g, b, 1.0f);
+                    if (bedEspOn && mc.world.getBlockState(pos).isIn(BlockTags.BEDS)
+                            && boolSetting(bedEspModule, "TracersToBed", false)) {
+                        addLine(specialLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, r, g, b, 0.9f);
+                    }
                     rendered++;
                 }
             }
@@ -338,7 +343,7 @@ public class AbyssEspRenderer {
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
                         }
                         if (spawnerEspOn && be instanceof MobSpawnerBlockEntity
-                                && distance <= Math.pow(numberSetting(spawnerEspModule, "MaxSpawnerDist", 96), 2)) {
+                                && distance <= Math.pow(Math.min(numberSetting(spawnerEspModule, "SpawnerRange", 48), numberSetting(spawnerEspModule, "MaxSpawnerDist", 96)), 2)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.35f, 0.15f, 1.0f);
                         }
