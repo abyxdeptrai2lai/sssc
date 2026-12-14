@@ -40,10 +40,13 @@ public class ClickGUI extends Screen {
     private enum Group {
         COMBAT("Combat"),
         MOVEMENT("Movement"),
+        PLAYERS("Players"),
         VISUALS("Visuals"),
         RENDER("Render"),
-        PLAYERS("Players"),
-        EXPLOITS("Exploits");
+        WORLD("World"),
+        EXPLOITS("Exploits"),
+        MISC("Misc"),
+        HUD("HUD");
 
         final String label;
         Group(String label) { this.label = label; }
@@ -70,6 +73,16 @@ public class ClickGUI extends Screen {
         "fullbright", "lowfire", "nocrystalanim", "nooverlay", "noweather",
         "timechanger", "targethud", "armorhud", "arraylisthud", "waypoints",
         "soundfilter", "tpsmeter", "fpsboost", "zoom"
+    );
+
+    private static final Set<String> WORLD_MODULES = Set.of(
+        "xray", "basefinder", "chunkfinder", "seedcracker", "waypoints",
+        "timechanger", "holeesp", "blockesp", "bedesp", "chestesp",
+        "shulkeresp", "spawneresp"
+    );
+
+    private static final Set<String> HUD_MODULES = Set.of(
+        "targethud", "armorhud", "arraylisthud", "tpsmeter", "fpsboost"
     );
 
     private String activeTopTab = "Modules";
@@ -145,16 +158,39 @@ public class ClickGUI extends Screen {
         String name = module.getName().toLowerCase(Locale.ROOT);
         Category original = module.getCategory();
         return switch (group) {
-            case COMBAT -> (original == Category.PVP && !MOVEMENT_MODULES.contains(name)) || COMBAT_MODULES.contains(name);
+            case COMBAT -> ((original == Category.PVP && !MOVEMENT_MODULES.contains(name)
+                    && !PLAYER_MODULES.contains(name)) || COMBAT_MODULES.contains(name));
             case MOVEMENT -> MOVEMENT_MODULES.contains(name);
-            case VISUALS -> original == Category.ESP && !PLAYER_MODULES.contains(name);
-            case RENDER -> RENDER_MODULES.contains(name)
-                || (original == Category.MISC && !PLAYER_MODULES.contains(name) && !RENDER_MODULES.contains(name));
             case PLAYERS -> PLAYER_MODULES.contains(name)
-                || (original == Category.SURVIVAL && !MOVEMENT_MODULES.contains(name))
-                || (original == Category.ESP && PLAYER_MODULES.contains(name));
+                || (original == Category.SURVIVAL && !MOVEMENT_MODULES.contains(name));
+            case VISUALS -> original == Category.ESP
+                && !PLAYER_MODULES.contains(name) && !WORLD_MODULES.contains(name);
+            case RENDER -> RENDER_MODULES.contains(name)
+                && !HUD_MODULES.contains(name) && !WORLD_MODULES.contains(name);
+            case WORLD -> WORLD_MODULES.contains(name);
             case EXPLOITS -> original == Category.EXPLOIT;
+            case HUD -> HUD_MODULES.contains(name);
+            case MISC -> original == Category.MISC
+                && !PLAYER_MODULES.contains(name) && !RENDER_MODULES.contains(name)
+                && !WORLD_MODULES.contains(name) && !HUD_MODULES.contains(name);
         };
+    }
+
+    private int[] groupTabBounds(Group target) {
+        int startX = panelX + 20;
+        int right = panelX + panelW - 20;
+        int x = startX;
+        int y = groupY;
+        for (Group item : Group.values()) {
+            int w = textRenderer.getWidth(item.label) + 24;
+            if (x + w > right && x > startX) {
+                x = startX;
+                y += 29;
+            }
+            if (item == target) return new int[] { x, y, w };
+            x += w + 7;
+        }
+        return new int[] { startX, groupY, 0 };
     }
 
     private void layout() {
@@ -170,7 +206,8 @@ public class ClickGUI extends Screen {
 
         groupY = panelY + 72;
         gridX = panelX + 14;
-        gridY = panelY + 106;
+        // Nine category tabs wrap into two rows; keep the module grid below them.
+        gridY = panelY + 134;
         gridBottom = panelY + panelH - 10;
 
         settingsW = selected == null ? 0 : Math.min(280, Math.max(190, panelW / 3));
@@ -286,12 +323,9 @@ public class ClickGUI extends Screen {
             return;
         }
 
-        int catX = panelX + 20;
-        String[] groupLabels = {"Combat", "Movement", "Visuals", "Render", "Players", "Exploits"};
         for (Group item : Group.values()) {
-            int tabWidth = textRenderer.getWidth(item.label) + 28;
-            drawTab(c, item.label, catX, groupY, item == group);
-            catX += textRenderer.getWidth(item.label) + 31;
+            int[] bounds = groupTabBounds(item);
+            drawTab(c, item.label, bounds[0], bounds[1], item == group);
         }
 
         if (listDirty) rebuildVisible();
@@ -439,18 +473,15 @@ public class ClickGUI extends Screen {
             }
         }
 
-        if (mouseY >= groupY && mouseY <= groupY + 25) {
-            int x = panelX + 20;
-            for (Group item : Group.values()) {
-                int w = textRenderer.getWidth(item.label) + 24;
-                if (mouseX >= x && mouseX <= x + w) {
-                    group = item;
-                    selected = null;
-                    settingsScroll = 0;
-                    listDirty = true;
-                    return true;
-                }
-                x += w + 7;
+        for (Group item : Group.values()) {
+            int[] bounds = groupTabBounds(item);
+            if (mouseX >= bounds[0] && mouseX <= bounds[0] + bounds[2]
+                    && mouseY >= bounds[1] && mouseY <= bounds[1] + 25) {
+                group = item;
+                selected = null;
+                settingsScroll = 0;
+                listDirty = true;
+                return true;
             }
         }
 
