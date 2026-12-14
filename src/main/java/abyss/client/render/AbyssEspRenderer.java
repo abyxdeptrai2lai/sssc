@@ -274,12 +274,31 @@ public class AbyssEspRenderer {
                             Math.min(numberSetting(playerEspModule, "MaxDistance", 96),
                                      numberSetting(playerEspModule, "PlayerEspMaxDist", 80))), 2)) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
-                    if (boolSetting(playerEspModule, "ShowBox", true)
-                            || boolSetting(playerEspModule, "PlayerBox3D", true)) {
-                        boolean friend = e instanceof PlayerEntity friendPlayer && FriendManager.isFriend(friendPlayer);
-                        addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                            (float) b.maxX, (float) b.maxY, (float) b.maxZ,
-                            friend ? 0.20f : 0.10f, friend ? 1.0f : 0.95f, friend ? 0.25f : 1.00f, 0.95f);
+                    boolean friend = e instanceof PlayerEntity friendPlayer && FriendManager.isFriend(friendPlayer);
+                    float red = friend ? 0.20f : 0.10f;
+                    float green = friend ? 1.00f : (boolSetting(playerEspModule, "HighlightEnemyBlue", false) ? 0.35f : 0.95f);
+                    float blue = friend ? 0.25f : (boolSetting(playerEspModule, "HighlightEnemyBlue", false) ? 1.00f : 1.00f);
+                    if (boolSetting(playerEspModule, "TeamColor", false) && e instanceof PlayerEntity teamPlayer
+                            && teamPlayer.getScoreboardTeam() != null
+                            && teamPlayer.getScoreboardTeam().getColor().getColorValue() != null) {
+                        int teamColor = teamPlayer.getScoreboardTeam().getColor().getColorValue();
+                        red = ((teamColor >> 16) & 255) / 255.0f;
+                        green = ((teamColor >> 8) & 255) / 255.0f;
+                        blue = (teamColor & 255) / 255.0f;
+                    }
+                    String renderMode = settingMode(playerEspModule, "RenderMode", "Box");
+                    String boxStyle = settingMode(playerEspModule, "BoxStyle", "FullBox");
+                    boolean showBox = boolSetting(playerEspModule, "ShowBox", true)
+                        || boolSetting(playerEspModule, "PlayerBox3D", true);
+                    if (showBox) {
+                        boolean corner = "Corner".equalsIgnoreCase(renderMode)
+                            || "Corner".equalsIgnoreCase(boxStyle) || "2D".equalsIgnoreCase(boxStyle);
+                        boolean full = "Box".equalsIgnoreCase(renderMode)
+                            || "Both".equalsIgnoreCase(renderMode)
+                            || "FullBox".equalsIgnoreCase(boxStyle);
+                        if (corner) addCornerBoxLines(lines, mat, b, red, green, blue, 0.95f);
+                        if (full) addBoxLines(lines, mat, (float)b.minX, (float)b.minY, (float)b.minZ,
+                            (float)b.maxX, (float)b.maxY, (float)b.maxZ, red, green, blue, 0.95f);
                     }
                     if (boolSetting(playerEspModule, "ShowTracer", false)
                             || boolSetting(playerEspModule, "Tracers", false)
@@ -591,9 +610,28 @@ public class AbyssEspRenderer {
             consumers, TextRenderer.TextLayerType.SEE_THROUGH, background, 0xF000F0);
     }
 
+    private static void addCornerBoxLines(BufferBuilder buf, Matrix4f mat, Box box,
+                                           float r, float g, float b, float a) {
+        float x0=(float)box.minX, x1=(float)box.maxX;
+        float y0=(float)box.minY, y1=(float)box.maxY;
+        float z0=(float)box.minZ, z1=(float)box.maxZ;
+        float dx=(x1-x0)*0.28f, dy=(y1-y0)*0.28f, dz=(z1-z0)*0.28f;
+        for (int ix=0;ix<2;ix++) for (int iy=0;iy<2;iy++) for (int iz=0;iz<2;iz++) {
+            float x=ix==0?x0:x1, y=iy==0?y0:y1, z=iz==0?z0:z1;
+            addLine(buf,mat,x,y,z,x+(ix==0?dx:-dx),y,z,r,g,b,a);
+            addLine(buf,mat,x,y,z,x,y+(iy==0?dy:-dy),z,r,g,b,a);
+            addLine(buf,mat,x,y,z,x,y,z+(iz==0?dz:-dz),r,g,b,a);
+        }
+    }
+
     private static Box interpolatedBox(Entity entity, float tickDelta) {
         Vec3d lerped = entity.getLerpedPos(tickDelta);
         return entity.getBoundingBox().offset(lerped.subtract(entity.getPos()));
+    }
+
+    private static String settingMode(Module module, String name, String fallback) {
+        Setting setting = module == null ? null : module.getSetting(name);
+        return setting == null ? fallback : setting.getMode();
     }
 
     private static boolean boolSetting(Module module, String name, boolean fallback) {
