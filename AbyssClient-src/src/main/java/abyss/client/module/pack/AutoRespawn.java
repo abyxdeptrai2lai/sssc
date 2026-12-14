@@ -49,6 +49,9 @@ public class AutoRespawn extends Module {
         }
 
         if (!mc.player.isDead()) {
+            if (respawnRequested && sendHomeCommandSetting.isEnabled() && mc.getNetworkHandler() != null) {
+                mc.getNetworkHandler().sendChatCommand("home");
+            }
             deathTicks = 0;
             respawnRequested = false;
             deathLogged = false;
