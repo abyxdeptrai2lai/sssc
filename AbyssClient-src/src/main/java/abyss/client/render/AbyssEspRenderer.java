@@ -7,6 +7,9 @@ import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
 import abyss.client.module.pack.MobESP;
 import abyss.client.module.pack.ItemESP;
+import abyss.client.module.pack.ChestESP;
+import abyss.client.module.pack.ShulkerESP;
+import abyss.client.module.pack.SpawnerESP;
 import abyss.client.module.pack.Tracers;
 import abyss.client.module.pack.Xray;
 import abyss.client.ui.Setting;
@@ -24,6 +27,11 @@ import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.block.entity.MobSpawnerBlockEntity;
+import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.mob.HostileEntity;
@@ -54,6 +62,9 @@ public class AbyssEspRenderer {
         Tracers tracersModule = null;
         MobESP mobEspModule = null;
         ItemESP itemEspModule = null;
+        ChestESP chestEspModule = null;
+        ShulkerESP shulkerEspModule = null;
+        SpawnerESP spawnerEspModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
@@ -64,6 +75,9 @@ public class AbyssEspRenderer {
             else if (m instanceof Tracers t) tracersModule = t;
             else if (m instanceof MobESP mob) mobEspModule = mob;
             else if (m instanceof ItemESP item) itemEspModule = item;
+            else if (m instanceof ChestESP chest) chestEspModule = chest;
+            else if (m instanceof ShulkerESP shulker) shulkerEspModule = shulker;
+            else if (m instanceof SpawnerESP spawner) spawnerEspModule = spawner;
         }
 
         boolean playerEspOn = playerEspModule != null;
@@ -71,7 +85,10 @@ public class AbyssEspRenderer {
         boolean tracersOn = tracersModule != null;
         boolean mobEspOn = mobEspModule != null;
         boolean itemEspOn = itemEspModule != null;
-        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn) return;
+        boolean chestEspOn = chestEspModule != null;
+        boolean shulkerEspOn = shulkerEspModule != null;
+        boolean spawnerEspOn = spawnerEspModule != null;
+        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -83,7 +100,7 @@ public class AbyssEspRenderer {
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn;
+        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn || chestEspOn || shulkerEspOn || spawnerEspOn;
         if (disableDepth) {
             RenderSystem.disableDepthTest();
         } else {
@@ -227,6 +244,44 @@ public class AbyssEspRenderer {
                 }
             }
             try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
+        }
+
+        if (chestEspOn || shulkerEspOn || spawnerEspOn) {
+            int cx = mc.player.getChunkPos().x;
+            int cz = mc.player.getChunkPos().z;
+            int scanRange = 64;
+            if (chestEspOn) scanRange = Math.max(scanRange, numberSetting(chestEspModule, "ChestRange", 48));
+            if (shulkerEspOn) scanRange = Math.max(scanRange, numberSetting(shulkerEspModule, "ShulkerRange", 48));
+            if (spawnerEspOn) scanRange = Math.max(scanRange, numberSetting(spawnerEspModule, "SpawnerRange", 48));
+            int chunkRadius = Math.max(1, Math.min(4, (scanRange + 15) / 16));
+            BufferBuilder blockLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+            for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
+                for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
+                    WorldChunk chunk = mc.world.getChunk(cx + dx, cz + dz);
+                    if (chunk == null) continue;
+                    for (BlockEntity be : chunk.getBlockEntities().values()) {
+                        BlockPos pos = be.getPos();
+                        double distance = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                        if (chestEspOn && be instanceof ChestBlockEntity
+                                && distance <= Math.pow(numberSetting(chestEspModule, "ChestRange", 48), 2)
+                                && boolSetting(chestEspModule, "Chests", true)) {
+                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.82f, 0.10f, 1.0f);
+                        }
+                        if (shulkerEspOn && be instanceof ShulkerBoxBlockEntity
+                                && distance <= Math.pow(numberSetting(shulkerEspModule, "MaxShulkerDist", 96), 2)) {
+                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
+                        }
+                        if (spawnerEspOn && be instanceof MobSpawnerBlockEntity
+                                && distance <= Math.pow(numberSetting(spawnerEspModule, "MaxSpawnerDist", 96), 2)) {
+                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.35f, 0.15f, 1.0f);
+                        }
+                    }
+                }
+            }
+            try { BufferRenderer.drawWithGlobalProgram(blockLines.end()); } catch (Exception ignored) {}
         }
 
         RenderSystem.depthMask(true);
