@@ -61,6 +61,7 @@ public class AbyssEspRenderer {
     private static int blockEntityCenterX = Integer.MIN_VALUE;
     private static int blockEntityCenterZ = Integer.MIN_VALUE;
     private static int blockEntityScanRadius = -1;
+    private static int blockEntityScanRange = -1;
     private static int blockEntityScanDx;
     private static int blockEntityScanDz;
     private static boolean blockEntityScanActive;
@@ -603,7 +604,8 @@ public class AbyssEspRenderer {
         boolean cacheInvalid = blockEntityScanWorld != mc.world
             || blockEntityCenterX != chunkX
             || blockEntityCenterZ != chunkZ
-            || blockEntityScanRadius != radius;
+            || blockEntityScanRadius != radius
+            || blockEntityScanRange != range;
         boolean refreshDue = !blockEntityScanActive
             && worldTick - blockEntityLastScanTick >= 20L;
 
@@ -612,6 +614,7 @@ public class AbyssEspRenderer {
             blockEntityCenterX = chunkX;
             blockEntityCenterZ = chunkZ;
             blockEntityScanRadius = radius;
+            blockEntityScanRange = range;
             blockEntityScanDx = -radius;
             blockEntityScanDz = -radius;
             blockEntityScanActive = true;
