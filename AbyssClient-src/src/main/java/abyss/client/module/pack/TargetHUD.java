@@ -5,16 +5,22 @@ import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 
 public class TargetHUD extends Module {
+    private static TargetHUD instance;
     private final Setting s0 = addAndReturn(Setting.bool("ShowArmor", true));
     private final Setting s1 = addAndReturn(Setting.bool("ShowHealthBar", true));
 
     public TargetHUD() {
         super("TargetHUD", "TargetHUD (ESP)", Category.ESP);
+        instance = this;
         addSetting(Setting.bool("ShowPops", true));
         addSetting(Setting.bool("ShowDistance", true));
         addSetting(Setting.number("HudPosX", 120, 0, 800, 10));
         addSetting(Setting.number("HudPosY", 120, 0, 500, 10));
         setVietnamese("Bảng mục tiêu", "Tùy chỉnh chi tiết cho Bảng mục tiêu (TargetHUD)");
+    }
+
+    public static boolean isActive() {
+        return instance != null && instance.isEnabled();
     }
 
     private Setting addAndReturn(Setting s) {
