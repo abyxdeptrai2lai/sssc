@@ -1,6 +1,7 @@
 package abyss.client.mixin;
 
 import abyss.client.module.pack.ArmorHUD;
+import abyss.client.module.pack.NoOverlay;
 import abyss.client.module.pack.TargetHUD;
 import abyss.client.module.pack.TPSMeter;
 import net.minecraft.client.MinecraftClient;
@@ -9,14 +10,19 @@ import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.EntityHitResult;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(InGameHud.class)
-public class InGameHudMixin {
+public abstract class InGameHudMixin {
+    @Shadow @Final private static Identifier PUMPKIN_BLUR;
+
     @Inject(method = "render", at = @At("TAIL"), require = 0)
     private void abyss$renderHud(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -24,6 +30,15 @@ public class InGameHudMixin {
         if (ArmorHUD.isActive()) renderArmorHud(context, mc);
         if (TargetHUD.isActive()) renderTargetHud(context, mc);
         renderTpsHud(context, mc);
+    }
+
+    @Inject(method = "renderOverlay", at = @At("HEAD"), cancellable = true, require = 0)
+    private void abyss$hidePumpkin(DrawContext context, Identifier texture, float opacity, CallbackInfo ci) {
+        NoOverlay module = NoOverlay.getInstance();
+        if (module != null && module.isEnabled() && module.hidePumpkin()
+                && PUMPKIN_BLUR != null && PUMPKIN_BLUR.equals(texture)) {
+            ci.cancel();
+        }
     }
 
     private void renderTpsHud(DrawContext context, MinecraftClient mc) {
