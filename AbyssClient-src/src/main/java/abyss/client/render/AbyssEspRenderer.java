@@ -108,9 +108,11 @@ public class AbyssEspRenderer {
 
         Matrix4f mat = matrices.peek().getPositionMatrix();
         Tessellator tess = Tessellator.getInstance();
-        Vec3d viewDirection = Vec3d.fromPolar(camera.getPitch(), camera.getYaw()).normalize();
-        // Tracers begin at the camera center, aligned with the screen crosshair.
-        Vec3d rayOrigin = camPos.add(viewDirection.multiply(0.18));
+        org.joml.Vector3f cameraForward = new org.joml.Vector3f(0.0f, 0.0f, -1.0f).rotate(camera.getRotation()).normalize();
+        Vec3d viewDirection = new Vec3d(cameraForward.x, cameraForward.y, cameraForward.z).normalize();
+        // Start beyond the near plane along the camera's actual forward vector.
+        // This keeps tracer origins aligned with the screen crosshair.
+        Vec3d rayOrigin = camPos.add(viewDirection.multiply(0.75));
 
         if (xray != null) {
             List<BlockPos> ores = xray.getFoundOres();
