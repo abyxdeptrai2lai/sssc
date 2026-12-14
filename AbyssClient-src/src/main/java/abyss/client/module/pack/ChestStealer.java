@@ -4,52 +4,61 @@ import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
 
 public class ChestStealer extends Module {
-    private final Setting lootDelaySetting = addAndReturn(Setting.number("LootDelay", 2, 0, 15, 1));
-    private final Setting autoCloseSetting = addAndReturn(Setting.bool("AutoClose", true));
+    private final Setting lootDelay = addAndReturn(Setting.number("LootDelay", 2, 0, 15, 1));
+    private final Setting autoClose = addAndReturn(Setting.bool("AutoClose", true));
+    private final Setting autoCloseEmpty = addAndReturn(Setting.bool("AutoCloseEmpty", true));
+    private final Setting skipTrash = addAndReturn(Setting.bool("SkipTrashItems", false));
 
-    private int waitTicks = 0;
+    private int waitTicks;
 
     public ChestStealer() {
-        super("ChestStealer", "Quickly loots open container slots", Category.SURVIVAL);
-        addSetting(Setting.number("StealDelayMs", 60, 0, 400, 10));
-        addSetting(Setting.number("RandomJitterMs", 25, 0, 150, 5));
-        addSetting(Setting.bool("AutoCloseEmpty", true));
-        addSetting(Setting.bool("SkipTrashItems", false));
-        addSetting(Setting.bool("SilentSteal", false));
-        setVietnamese("Lấy đồ rương nhanh", "Tự chuyển vật phẩm từ rương đang mở vào túi");
+        super("ChestStealer", "Moves eligible items from an open container into inventory", Category.SURVIVAL);
+        setVietnamese("Lấy đồ rương nhanh", "Tự chuyển vật phẩm phù hợp từ rương đang mở vào túi");
     }
 
-    private Setting addAndReturn(Setting s) {
-        addSetting(s);
-        return s;
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
     }
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.interactionManager == null) return;
-        if (waitTicks > 0) {
-            waitTicks--;
-            return;
-        }
+        if (mc == null || mc.player == null || mc.interactionManager == null) return;
+        if (waitTicks > 0) { waitTicks--; return; }
         if (!(mc.currentScreen instanceof GenericContainerScreen container)) return;
+
         GenericContainerScreenHandler handler = container.getScreenHandler();
-        int rows = handler.getRows();
-        int totalSlots = rows * 9;
+        int totalSlots = handler.getRows() * 9;
+        boolean hasEligibleItems = false;
 
         for (int i = 0; i < totalSlots; i++) {
-            if (!handler.getSlot(i).getStack().isEmpty()) {
-                mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
-                waitTicks = Math.max(1, lootDelaySetting.getValue());
-                return;
-            }
+            ItemStack stack = handler.getSlot(i).getStack();
+            if (stack.isEmpty() || (skipTrash.isEnabled() && isTrash(stack))) continue;
+            hasEligibleItems = true;
+            mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+            waitTicks = lootDelay.getValue();
+            return;
         }
 
-        if (autoCloseSetting.isEnabled()) {
+        if (!hasEligibleItems && autoClose.isEnabled() && autoCloseEmpty.isEnabled()) {
             mc.player.closeHandledScreen();
         }
+    }
+
+    private boolean isTrash(ItemStack stack) {
+        return stack.isOf(Items.ROTTEN_FLESH) || stack.isOf(Items.POISONOUS_POTATO)
+            || stack.isOf(Items.SPIDER_EYE) || stack.isOf(Items.FERMENTED_SPIDER_EYE)
+            || stack.isOf(Items.DEAD_BUSH);
+    }
+
+    @Override
+    protected void onDisable() {
+        waitTicks = 0;
     }
 }
