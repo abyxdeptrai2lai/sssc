@@ -11,11 +11,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(InGameOverlayRenderer.class)
 public class InGameOverlayRendererMixin {
-    @Inject(method = "renderOverlays", at = @At("HEAD"), cancellable = true, require = 0)
-    private static void abyss$renderOverlays(MinecraftClient client, MatrixStack matrices, CallbackInfo ci) {
+    @Inject(method = "renderFireOverlay", at = @At("HEAD"), cancellable = true, require = 0)
+    private static void abyss$hideFire(MinecraftClient client, MatrixStack matrices, CallbackInfo ci) {
         NoOverlay module = NoOverlay.getInstance();
-        if (module != null && module.isEnabled() && module.shouldHideOverlays()) {
-            ci.cancel();
-        }
+        if (module != null && module.isEnabled() && module.hideFire()) ci.cancel();
+    }
+
+    @Inject(method = "renderUnderwaterOverlay", at = @At("HEAD"), cancellable = true, require = 0)
+    private static void abyss$hideWater(MinecraftClient client, MatrixStack matrices, CallbackInfo ci) {
+        NoOverlay module = NoOverlay.getInstance();
+        if (module != null && module.isEnabled() && module.hideWater()) ci.cancel();
     }
 }
