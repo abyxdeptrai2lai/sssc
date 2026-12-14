@@ -1,8 +1,6 @@
 package abyss.client.mixin;
 
 import abyss.client.module.pack.TotemPopCount;
-import abyss.client.module.pack.ChatCoords;
-import abyss.client.module.pack.Waypoints;
 import abyss.client.modules.impl.PingSpoof;
 import abyss.client.module.pack.Velocity;
 import java.util.concurrent.Executors;
@@ -14,8 +12,6 @@ import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
 import abyss.client.module.pack.TPSMeter;
-import abyss.client.module.pack.ChatCoords;
-import abyss.client.module.pack.Waypoints;
 import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,7 +27,7 @@ public class ClientPlayNetworkHandlerMixin {
     });
 
     @Inject(method = "sendChatMessage(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true, require = 0)
-    private void abyss$chatCoords(String content, CallbackInfo ci) {
+    private void abyss$handleChatCommands(String content, CallbackInfo ci) {
         if (Waypoints.processCommand(content) || ChatCoords.processOutgoing(content)) ci.cancel();
     }
 
@@ -52,17 +48,13 @@ public class ClientPlayNetworkHandlerMixin {
         }
     }
 
-    @Inject(method = "sendChatMessage(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true, require = 0)
-    private void abyss$handleChatCommands(String message, CallbackInfo ci) {
-        if (ChatCoords.processOutgoing(message) || Waypoints.processCommand(message)) ci.cancel();
-    }
 
     @Inject(method = "onWorldTimeUpdate(Lnet/minecraft/network/packet/s2c/play/WorldTimeUpdateS2CPacket;)V", at = @At("TAIL"), require = 0)
     private void abyss$recordTps(WorldTimeUpdateS2CPacket packet, CallbackInfo ci) {
         TPSMeter.recordWorldTimeUpdate();
     }
 
-    @Inject(method = "onKeepAlive", at = @At("HEAD"), require = 0)
+    @Inject(method = "onKeepAlive(Lnet/minecraft/network/packet/s2c/common/KeepAliveS2CPacket;)V", at = @At("HEAD"), require = 0)
     private void abyss$onKeepAlive(KeepAliveS2CPacket packet, CallbackInfo ci) {
         if (!PingSpoof.isActive()) return;
         int d = PingSpoof.getDelayMs();
