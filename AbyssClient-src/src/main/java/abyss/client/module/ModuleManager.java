@@ -116,6 +116,7 @@ public class ModuleManager {
         LowFire _lowfire = new LowFire(); _lowfire.setEnabled(true); modules.add(_lowfire);
         NoCrystalAnim _nocrystalanim = new NoCrystalAnim(); _nocrystalanim.setEnabled(true); modules.add(_nocrystalanim);
         modules.add(new BaseFinder());
+        modules.add(new ChunkFinder());
         modules.add(new AntiKnockback());
         modules.add(new AntiVoid());
         modules.add(new AntiBlindness());
