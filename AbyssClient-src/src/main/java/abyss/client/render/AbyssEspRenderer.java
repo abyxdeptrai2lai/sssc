@@ -182,14 +182,32 @@ public class AbyssEspRenderer {
             for (Entity e : mc.world.getEntities()) {
                 if (e == null || e == mc.player || !e.isAlive()) continue;
 
-                if (playerEspOn && e instanceof PlayerEntity && boolSetting(playerEspModule, "ShowBox", true)) {
+                if (playerEspOn && e instanceof PlayerEntity
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
+                            numberSetting(playerEspModule, "MaxRange", 64),
+                            Math.min(numberSetting(playerEspModule, "MaxDistance", 96),
+                                     numberSetting(playerEspModule, "PlayerEspMaxDist", 80))), 2)) {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
-                    addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                        (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                    if (boolSetting(playerEspModule, "ShowBox", true)
+                            || boolSetting(playerEspModule, "PlayerBox3D", true)) {
+                        addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                            (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                    }
+                    if (boolSetting(playerEspModule, "ShowTracer", false)
+                            || boolSetting(playerEspModule, "Tracers", false)
+                            || boolSetting(playerEspModule, "PlayerTracerLine", false)) {
+                        Vec3d targetCenter = b.getCenter();
+                        addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z,
+                            0.10f, 0.95f, 1.00f, 0.90f);
+                    }
                 }
 
-                if (crystalEspOn && e instanceof EndCrystalEntity) {
-                    Box b = e.getBoundingBox().expand(0.05);
+                if (crystalEspOn && e instanceof EndCrystalEntity
+                        && mc.player.squaredDistanceTo(e) <= Math.pow(Math.min(
+                            numberSetting(crystalEspModule, "CrystalRange", 32),
+                            numberSetting(crystalEspModule, "MaxCrystalDist", 24)), 2)) {
+                    Box b = interpolatedBox(e, tickDelta).expand(0.05);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
                 }
