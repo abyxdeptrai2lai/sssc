@@ -572,6 +572,20 @@ public class ClickGUI extends Screen {
     }
 
     @Override
+    public void filesDragged(List<Path> paths) {
+        if (!awaitingConfigDrop || !activeTopTab.equals("Config") || paths == null || paths.isEmpty()) {
+            super.filesDragged(paths);
+            return;
+        }
+
+        boolean imported = ClientConfig.importFrom(paths.get(0));
+        configStatus = imported
+            ? "Đã nhập config: " + paths.get(0).getFileName()
+            : "Nhập thất bại: chỉ nhận file .properties hoặc .cfg hợp lệ.";
+        awaitingConfigDrop = false;
+    }
+
+    @Override
     public void close() {
         ClientConfig.save();
         super.close();
