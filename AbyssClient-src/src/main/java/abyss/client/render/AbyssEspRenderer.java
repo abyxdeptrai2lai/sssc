@@ -36,6 +36,7 @@ import net.minecraft.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.block.entity.MobSpawnerBlockEntity;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -235,6 +236,19 @@ public class AbyssEspRenderer {
                         float green = hostileAllowed ? 0.20f : 0.95f;
                         addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                             (float) b.maxX, (float) b.maxY, (float) b.maxZ, red, green, 0.25f, 0.95f);
+                        if (e instanceof LivingEntity living
+                                && boolSetting(mobEspModule, "ShowHealth", true)
+                                && living.getMaxHealth() > 0.0f) {
+                            float healthRatio = Math.max(0.0f, Math.min(1.0f,
+                                living.getHealth() / living.getMaxHealth()));
+                            float hx = (float) b.minX - 0.08f;
+                            float hz = (float) b.minZ;
+                            addLine(lines, mat, hx, (float) b.minY, hz,
+                                hx, (float) b.maxY, hz, 0.9f, 0.12f, 0.12f, 0.95f);
+                            addLine(lines, mat, hx, (float) b.minY, hz,
+                                hx, (float) (b.minY + (b.maxY - b.minY) * healthRatio), hz,
+                                0.15f, 1.0f, 0.2f, 1.0f);
+                        }
                     }
                 }
 
