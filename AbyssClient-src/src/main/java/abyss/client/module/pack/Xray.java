@@ -42,6 +42,7 @@ public class Xray extends Module {
 
     private long lastScanMs;
     private BlockPos lastOrigin;
+    private net.minecraft.world.World lastWorld;
     private boolean scanActive;
     private boolean scanRequested = true;
     private int minX, maxX, minY, maxY, minZ, maxZ;
@@ -288,6 +289,6 @@ public class Xray extends Module {
     }
 
     public List<BlockPos> getFoundOres() {
-        return isEnabled() ? foundOres : Collections.emptyList();
+        return isEnabled() ? List.copyOf(foundOres) : Collections.emptyList();
     }
 }
