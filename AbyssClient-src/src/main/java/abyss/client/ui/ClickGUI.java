@@ -178,7 +178,9 @@ public class ClickGUI extends Screen {
         cardW = (gridW - 20 - gap * (columns - 1)) / columns;
         cardH = Math.min(76, Math.max(62, (panelH - 168) / 4));
         rowsVisible = Math.max(1, (gridBottom - (gridY + 34) + gap) / (cardH + gap));
-        settingsListY = gridY + 78;
+        // Start settings immediately below the module name; descriptions are
+        // intentionally omitted so they cannot overlap controls on short screens.
+        settingsListY = gridY + 62;
     }
 
     private void fillRound(DrawContext c, int x, int y, int w, int h, int color, int radius) {
@@ -328,12 +330,6 @@ public class ClickGUI extends Screen {
         drawBorder(c, settingsX, gridY, settingsW, gridBottom - gridY, BORDER);
         c.drawTextWithShadow(textRenderer, "SETTINGS", settingsX + 16, gridY + 14, TEXT);
         c.drawTextWithShadow(textRenderer, selected.getName(), settingsX + 16, gridY + 40, ACCENT);
-
-        String description = selected.getViDescription();
-        if (description != null && !description.isBlank()) {
-            String shortDescription = description.length() > 42 ? description.substring(0, 42) + "..." : description;
-            c.drawTextWithShadow(textRenderer, shortDescription, settingsX + 16, gridY + 54, MUTED);
-        }
 
         List<Setting> settings = selected.getSettings();
         int rowHeight = 23;
