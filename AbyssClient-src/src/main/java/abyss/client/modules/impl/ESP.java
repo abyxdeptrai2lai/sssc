@@ -16,6 +16,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.Monster;
+import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -42,7 +43,7 @@ public class ESP extends Module {
             if (matrices == null || camera == null) return;
 
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
-            VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
+            VertexConsumer vc = immediate.getBuffer(RenderLayer.getLines());
 
             Vec3d camPos = camera.getPos();
 
@@ -57,6 +58,8 @@ public class ESP extends Module {
                     WorldRenderer.drawBox(matrices, vc, box, 0.1f, 1.0f, 0.2f, 1.0f);
                 } else if (entity instanceof HostileEntity || entity instanceof Monster) {
                     WorldRenderer.drawBox(matrices, vc, box, 1.0f, 0.15f, 0.15f, 1.0f);
+                } else if (entity instanceof PassiveEntity) {
+                    WorldRenderer.drawBox(matrices, vc, box, 0.20f, 0.85f, 1.0f, 1.0f);
                 } else if (entity instanceof ItemEntity) {
                     WorldRenderer.drawBox(matrices, vc, box, 1.0f, 1.0f, 1.0f, 1.0f);
                 }
@@ -77,7 +80,7 @@ public class ESP extends Module {
                 }
             }
 
-            immediate.draw(RenderLayer.getDebugLineStrip(1.5));
+            immediate.draw(RenderLayer.getLines());
             matrices.pop();
         });
     }
