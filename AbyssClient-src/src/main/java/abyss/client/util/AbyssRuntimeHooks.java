@@ -3,6 +3,8 @@ package abyss.client.util;
 import abyss.client.render.AbyssEspRenderer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
 
 public class AbyssRuntimeHooks {
     private static boolean renderingWorld = false;
@@ -14,7 +16,11 @@ public class AbyssRuntimeHooks {
 
         renderingWorld = true;
         try {
-            AbyssEspRenderer.renderAll(mc, tickDelta);
+            var camera = mc.gameRenderer.getCamera();
+            Vec3d pos = camera.getPos();
+            Matrix4f view = new Matrix4f().rotation(camera.getRotation())
+                .translate((float) -pos.x, (float) -pos.y, (float) -pos.z);
+            AbyssEspRenderer.renderAll(mc, tickDelta, view);
         } catch (Throwable ignored) {
         } finally {
             renderingWorld = false;
