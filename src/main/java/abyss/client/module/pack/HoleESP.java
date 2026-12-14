@@ -95,10 +95,54 @@ public class HoleESP extends Module {
             && solidWalls == 4
             && !(allBedrock || allObsidian);
 
-        if (safeOnly.isEnabled() && solidWalls != 4) return 0;
+        if (safeOnly.isEnabled() && solidWalls != 4) return doubleHoleColor(pos);
         if (allBedrock && bedrockHoles.isEnabled()) return 0xFF42E878;
         if (allObsidian && obsidianHoles.isEnabled()) return 0xFFB56CFF;
         if (mixed && (bedrockHoles.isEnabled() || obsidianHoles.isEnabled())) return 0xFF39D8E8;
+        return doubleHoleColor(pos);
+    }
+
+    private int doubleHoleColor(BlockPos pos) {
+        if (!doubleHoles.isEnabled()) return 0;
+        for (Direction direction : new Direction[]{Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.NORTH}) {
+            BlockPos other = pos.offset(direction);
+            if (!isEmptyCell(pos) || !isEmptyCell(other)) continue;
+            Block floorA = mc.world.getBlockState(pos.down()).getBlock();
+            Block floorB = mc.world.getBlockState(other.down()).getBlock();
+            if (!isHoleMaterial(floorA) || !isHoleMaterial(floorB)) continue;
+
+            int bedrockWalls = 0;
+            int obsidianWalls = 0;
+            int solidWalls = 0;
+            for (Direction side : Direction.Type.HORIZONTAL) {
+                if (side == direction) continue;
+                Block wall = mc.world.getBlockState(pos.offset(side)).getBlock();
+                if (wall == Blocks.BEDROCK) { bedrockWalls++; solidWalls++; }
+                else if (wall == Blocks.OBSIDIAN) { obsidianWalls++; solidWalls++; }
+            }
+            for (Direction side : Direction.Type.HORIZONTAL) {
+                if (side == direction.getOpposite()) continue;
+                Block wall = mc.world.getBlockState(other.offset(side)).getBlock();
+                if (wall == Blocks.BEDROCK) { bedrockWalls++; solidWalls++; }
+                else if (wall == Blocks.OBSIDIAN) { obsidianWalls++; solidWalls++; }
+            }
+            boolean allBedrock = floorA == Blocks.BEDROCK && floorB == Blocks.BEDROCK && bedrockWalls == 6;
+            boolean allObsidian = floorA == Blocks.OBSIDIAN && floorB == Blocks.OBSIDIAN && obsidianWalls == 6;
+            if (safeOnly.isEnabled() && solidWalls != 6) continue;
+            if (allBedrock && bedrockHoles.isEnabled()) return 0xFF42E878;
+            if (allObsidian && obsidianHoles.isEnabled()) return 0xFFB56CFF;
+            if (mixedHoles.isEnabled() && solidWalls >= (safeOnly.isEnabled() ? 6 : 4)
+                    && (bedrockHoles.isEnabled() || obsidianHoles.isEnabled())) return 0xFF39D8E8;
+        }
         return 0;
     }
+
+    private boolean isEmptyCell(BlockPos pos) {
+        return mc.world.getBlockState(pos).isAir() && mc.world.getBlockState(pos.up()).isAir();
+    }
+
+    private boolean isHoleMaterial(Block block) {
+        return block == Blocks.BEDROCK || block == Blocks.OBSIDIAN;
+    }
+
 }
