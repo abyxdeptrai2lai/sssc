@@ -16,6 +16,7 @@ public class AutoTool extends Module {
 
     private int originalSlot = -1;
     private int autoSlot = -1;
+    private boolean manualOverride;
 
     public AutoTool() {
         super("AutoTool", "Selects the best available hotbar tool while mining", Category.SURVIVAL);
@@ -38,8 +39,17 @@ public class AutoTool extends Module {
 
         if (!mining) {
             restoreSlot();
+            manualOverride = false;
             return;
         }
+
+        if (autoSlot >= 0 && mc.player.getInventory().selectedSlot != autoSlot) {
+            // Respect a deliberate hotbar change made by the player while mining.
+            originalSlot = -1;
+            autoSlot = -1;
+            manualOverride = true;
+        }
+        if (manualOverride) return;
 
         BlockHitResult hit = (BlockHitResult) mc.crosshairTarget;
         BlockState state = mc.world.getBlockState(hit.getBlockPos());
@@ -84,5 +94,6 @@ public class AutoTool extends Module {
     @Override
     protected void onDisable() {
         restoreSlot();
+        manualOverride = false;
     }
 }
