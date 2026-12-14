@@ -3,8 +3,11 @@ package abyss.client.module.pack;
 import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.ui.Setting;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 
@@ -20,10 +23,12 @@ public class AutoEXP extends Module {
     private int waitTicks;
     private int previousSlot = -1;
     private float previousPitch;
+    private int swappedInventorySlot = -1;
+    private int swappedHotbarSlot = -1;
 
     public AutoEXP() {
-        super("AutoEXP", "Uses experience bottles to repair damaged mending gear", Category.SURVIVAL);
-        setVietnamese("Tự ném EXP", "Tự dùng bình EXP khi trang bị có Mending bị giảm độ bền");
+        super("AutoEXP", "Uses experience bottles to repair damaged Mending gear", Category.SURVIVAL);
+        setVietnamese("Tự ném EXP", "Chỉ tự dùng bình EXP khi đồ có Mending bị giảm độ bền");
     }
 
     private Setting addAndReturn(Setting setting) {
@@ -42,18 +47,20 @@ public class AutoEXP extends Module {
             return;
         }
 
-        if (!hasDamagedGear()) return;
+        if (!hasDamagedMendingGear()) return;
         int bottleSlot = findBottleSlot();
         if (bottleSlot < 0) return;
 
+        previousSlot = mc.player.getInventory().selectedSlot;
         if (bottleSlot >= 9) {
-            int hotbarSlot = mc.player.getInventory().selectedSlot;
+            int hotbarSlot = previousSlot;
+            swappedInventorySlot = bottleSlot;
+            swappedHotbarSlot = hotbarSlot;
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
                 bottleSlot, hotbarSlot, SlotActionType.SWAP, mc.player);
             bottleSlot = hotbarSlot;
         }
 
-        previousSlot = mc.player.getInventory().selectedSlot;
         previousPitch = mc.player.getPitch();
         mc.player.getInventory().selectedSlot = bottleSlot;
         if (lookDownFeet.isEnabled()) mc.player.setPitch(90.0f);
@@ -62,15 +69,19 @@ public class AutoEXP extends Module {
         waitTicks = Math.max(1, throwDelay.getValue());
     }
 
-    private boolean hasDamagedGear() {
+    private boolean hasDamagedMendingGear() {
         if (mc == null || mc.player == null) return false;
         int threshold = Math.min(repairBelow.getValue(), minDurabilityPct.getValue());
+        var mending = Registries.ENCHANTMENT.getEntry(Enchantments.MENDING).orElse(null);
+        if (mending == null) return false;
+
         for (int i = 0; i < mc.player.getInventory().size(); i++) {
             ItemStack stack = mc.player.getInventory().getStack(i);
-            if (!stack.isEmpty() && stack.isDamageable() && stack.isDamaged()) {
-                int remaining = (stack.getMaxDamage() - stack.getDamage()) * 100 / stack.getMaxDamage();
-                if (!stopWhenFull.isEnabled() || remaining < threshold) return true;
-            }
+            if (stack.isEmpty() || !stack.isDamageable() || !stack.isDamaged()) continue;
+            if (EnchantmentHelper.getLevel(mending, stack) <= 0) continue;
+
+            int remaining = (stack.getMaxDamage() - stack.getDamage()) * 100 / stack.getMaxDamage();
+            if (!stopWhenFull.isEnabled() || remaining < threshold) return true;
         }
         return false;
     }
@@ -84,6 +95,17 @@ public class AutoEXP extends Module {
 
     private void restoreViewAndSlot() {
         if (mc == null || mc.player == null) return;
+
+        if (swappedInventorySlot >= 9 && swappedInventorySlot < 36
+                && swappedHotbarSlot >= 0 && swappedHotbarSlot < 9
+                && mc.interactionManager != null
+                && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
+                swappedInventorySlot, swappedHotbarSlot, SlotActionType.SWAP, mc.player);
+        }
+        swappedInventorySlot = -1;
+        swappedHotbarSlot = -1;
+
         if (lookDownFeet.isEnabled()) mc.player.setPitch(previousPitch);
         if (restoreSlot.isEnabled() && autoSwitchBack.isEnabled()
                 && previousSlot >= 0 && previousSlot < 9) {
