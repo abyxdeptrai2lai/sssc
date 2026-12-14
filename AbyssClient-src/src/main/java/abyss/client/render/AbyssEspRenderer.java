@@ -5,6 +5,7 @@ import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.BaseFinder;
 import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
+import abyss.client.module.pack.HealthTags;
 import abyss.client.module.pack.MobESP;
 import abyss.client.module.pack.ItemESP;
 import abyss.client.module.pack.ChestESP;
@@ -70,6 +71,7 @@ public class AbyssEspRenderer {
         Xray xray = null;
         BaseFinder baseFinder = null;
         PlayerESP playerEspModule = null;
+        HealthTags healthTagsModule = null;
         CrystalESP crystalEspModule = null;
         Tracers tracersModule = null;
         MobESP mobEspModule = null;
@@ -85,6 +87,7 @@ public class AbyssEspRenderer {
             if (m instanceof Xray x) xray = x;
             else if (m instanceof BaseFinder bf) baseFinder = bf;
             else if (m instanceof PlayerESP p) playerEspModule = p;
+            else if (m instanceof HealthTags healthTags) healthTagsModule = healthTags;
             else if (m instanceof CrystalESP c) crystalEspModule = c;
             else if (m instanceof Tracers t) tracersModule = t;
             else if (m instanceof MobESP mob) mobEspModule = mob;
@@ -97,6 +100,7 @@ public class AbyssEspRenderer {
         }
 
         boolean playerEspOn = playerEspModule != null;
+        boolean healthTagsOn = healthTagsModule != null;
         boolean crystalEspOn = crystalEspModule != null;
         boolean tracersOn = tracersModule != null;
         boolean mobEspOn = mobEspModule != null;
@@ -106,7 +110,7 @@ public class AbyssEspRenderer {
         boolean spawnerEspOn = spawnerEspModule != null;
         boolean blockEspOn = blockEspModule != null;
         boolean bedEspOn = bedEspModule != null;
-        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !bedEspOn) return;
+        if (xray == null && baseFinder == null && !playerEspOn && !healthTagsOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !bedEspOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -122,7 +126,7 @@ public class AbyssEspRenderer {
         // Each block-based ESP also needs depth bypass; otherwise BedESP and
         // BlockESP disappear behind terrain while the entity ESPs remain visible.
         boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null
-            || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn
+            || playerEspOn || healthTagsOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn
             || chestEspOn || shulkerEspOn || spawnerEspOn || blockEspOn || bedEspOn;
         if (disableDepth) {
             RenderSystem.disableDepthTest();
@@ -201,7 +205,7 @@ public class AbyssEspRenderer {
             }
         }
 
-        if (playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn) {
+        if (playerEspOn || healthTagsOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn) {
             RenderSystem.lineWidth(1.8f);
             BufferBuilder lines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
@@ -261,6 +265,30 @@ public class AbyssEspRenderer {
                                 hx, (float) (b.minY + (b.maxY - b.minY) * healthRatio), hz,
                                 0.15f, 1.0f, 0.2f, 1.0f);
                         }
+                    }
+                }
+
+                if (healthTagsOn && e instanceof LivingEntity tagged
+                        && tagged.getMaxHealth() > 0.0f
+                        && mc.player.squaredDistanceTo(e) <= (double) healthTagsModule.getMaxDistance() * healthTagsModule.getMaxDistance()) {
+                    Box healthBox = interpolatedBox(e, tickDelta).expand(0.04);
+                    float barX = (float) healthBox.maxX + 0.08f;
+                    float barZ = (float) healthBox.minZ;
+                    float bottom = (float) healthBox.minY;
+                    float top = (float) healthBox.maxY;
+                    float height = Math.max(0.25f, top - bottom);
+
+                    if (healthTagsModule.showHearts()) {
+                        float healthRatio = Math.max(0.0f, Math.min(1.0f, tagged.getHealth() / tagged.getMaxHealth()));
+                        addLine(lines, mat, barX, bottom, barZ, barX, top, barZ, 0.75f, 0.12f, 0.12f, 0.9f);
+                        addLine(lines, mat, barX, bottom, barZ,
+                            barX, bottom + height * healthRatio, barZ, 0.15f, 1.0f, 0.25f, 1.0f);
+                    }
+                    float absorption = tagged.getAbsorptionAmount();
+                    if (healthTagsModule.showAbsorption() && absorption > 0.0f) {
+                        float absorptionHeight = Math.min(0.35f, 0.08f * absorption);
+                        addLine(lines, mat, barX + 0.035f, top, barZ,
+                            barX + 0.035f, top + absorptionHeight, barZ, 1.0f, 0.78f, 0.12f, 1.0f);
                     }
                 }
 
