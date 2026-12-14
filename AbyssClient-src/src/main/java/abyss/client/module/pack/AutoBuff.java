@@ -26,6 +26,8 @@ public class AutoBuff extends Module {
     private final Setting refreshTicksSetting = addAndReturn(Setting.number("RefreshTicks", 40, 10, 160, 10));
 
     private int cooldown = 0;
+    private int previousSlot = -1;
+    private boolean drinking = false;
 
     public AutoBuff() {
         super("AutoBuff", "Automatically drinks or throws beneficial potions when missing or expiring", Category.SURVIVAL);
@@ -39,7 +41,18 @@ public class AutoBuff extends Module {
 
     @Override
     public void onTick() {
-        if (mc == null || mc.player == null || mc.world == null || mc.interactionManager == null) return;
+        if (mc == null || mc.player == null || mc.world == null || mc.interactionManager == null || mc.options == null) return;
+        if (drinking) {
+            if (mc.player.isUsingItem()) {
+                mc.options.useKey.setPressed(true);
+                return;
+            }
+            drinking = false;
+            mc.options.useKey.setPressed(false);
+            restorePreviousSlot();
+            cooldown = 8;
+            restorePreviousSlot();
+        }
         if (cooldown > 0) {
             cooldown--;
             return;
@@ -53,9 +66,9 @@ public class AutoBuff extends Module {
             int invSlot = findPotionSlotInInventory(neededEffect);
             if (invSlot != -1) {
                 int targetHotbar = findBestHotbarSlotForMove();
+                if (targetHotbar < 0 || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
                 moveInvToHotbar(invSlot, targetHotbar);
                 hotbarSlot = targetHotbar;
-                cooldown = 4;
             }
         }
 
@@ -64,7 +77,7 @@ public class AutoBuff extends Module {
         ItemStack stack = mc.player.getInventory().getStack(hotbarSlot);
         if (stack.isEmpty()) return;
 
-        int prevSlot = mc.player.getInventory().selectedSlot;
+        if (previousSlot < 0) previousSlot = mc.player.getInventory().selectedSlot;
         mc.player.getInventory().selectedSlot = hotbarSlot;
 
         if (stack.getItem() instanceof SplashPotionItem || stack.getItem() instanceof LingeringPotionItem) {
@@ -76,15 +89,11 @@ public class AutoBuff extends Module {
             cooldown = 8;
         } else if (stack.getItem() instanceof PotionItem) {
             mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-            if (mc.options != null) {
-                mc.options.useKey.setPressed(true);
-            }
-            cooldown = 6;
+            mc.options.useKey.setPressed(true);
+            drinking = true;
         }
 
-        if (returnSlotSetting.isEnabled() && prevSlot >= 0 && prevSlot < 9 && !(stack.getItem() instanceof PotionItem)) {
-            mc.player.getInventory().selectedSlot = prevSlot;
-        }
+        if (!returnSlotSetting.isEnabled()) previousSlot = -1;
     }
 
     private RegistryEntry<StatusEffect> findNeededEffect() {
@@ -155,12 +164,27 @@ public class AutoBuff extends Module {
         for (int i = 8; i >= 0; i--) {
             if (mc.player.getInventory().getStack(i).isEmpty()) return i;
         }
-        return 8;
+        return -1;
+    }
+
+    private void restorePreviousSlot() {
+        if (returnSlotSetting.isEnabled() && previousSlot >= 0 && previousSlot < 9 && mc != null && mc.player != null) {
+            mc.player.getInventory().selectedSlot = previousSlot;
+        }
+        previousSlot = -1;
+    }
+
+    @Override
+    protected void onDisable() {
+        drinking = false;
+        if (mc != null && mc.options != null) mc.options.useKey.setPressed(false);
+        restorePreviousSlot();
     }
 
     private void moveInvToHotbar(int invSlot, int hotbarSlot) {
         if (mc == null || mc.player == null || mc.interactionManager == null) return;
-        int syncId = mc.player.currentScreenHandler.syncId;
+        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+        int syncId = mc.player.playerScreenHandler.syncId;
         mc.interactionManager.clickSlot(syncId, invSlot, hotbarSlot, SlotActionType.SWAP, mc.player);
     }
 }
