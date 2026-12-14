@@ -23,6 +23,11 @@ public class TargetHUD extends Module {
         return instance != null && instance.isEnabled();
     }
 
+    public int getHudX() { return getSetting("HudPosX").getValue(); }
+    public int getHudY() { return getSetting("HudPosY").getValue(); }
+    public boolean showHealthBar() { return getSetting("ShowHealthBar").isEnabled(); }
+    public boolean showDistance() { return getSetting("ShowDistance").isEnabled(); }
+
     private Setting addAndReturn(Setting s) {
         addSetting(s);
         return s;
