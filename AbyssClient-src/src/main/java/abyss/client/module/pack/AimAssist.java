@@ -2,6 +2,7 @@ package abyss.client.module.pack;
 
 import abyss.client.Category;
 import abyss.client.module.Module;
+import abyss.client.module.ModuleManager;
 import abyss.client.ui.Setting;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
@@ -40,6 +41,13 @@ public class AimAssist extends Module {
 
         for (PlayerEntity candidate : mc.world.getPlayers()) {
             if (candidate == mc.player || !candidate.isAlive() || candidate.isSpectator()) continue;
+            for (Module module : ModuleManager.getInstance().getModules()) {
+                if (module instanceof AntiBot antiBot && antiBot.isBot(candidate)) {
+                    candidate = null;
+                    break;
+                }
+            }
+            if (candidate == null) continue;
             if (checkLineOfSight.isEnabled() && !mc.player.canSee(candidate)) continue;
 
             Vec3d point = getAimPoint(candidate);
