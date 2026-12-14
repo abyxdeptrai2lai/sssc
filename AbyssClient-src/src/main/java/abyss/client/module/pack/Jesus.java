@@ -41,8 +41,6 @@ public class Jesus extends Module {
             default -> y = 0.0;
         }
         mc.player.setVelocity(velocity.x, y, velocity.z);
-        if (mc.player.isOnGround() || mc.player.getBlockPos().getY() > 0) {
-            mc.player.fallDistance = 0.0f;
-        }
+        mc.player.fallDistance = 0.0f;
     }
 }
