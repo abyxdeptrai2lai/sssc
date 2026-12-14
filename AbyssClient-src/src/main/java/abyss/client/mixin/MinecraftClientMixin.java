@@ -1,6 +1,6 @@
 package abyss.client.mixin;
 
-import abyss.client.modules.impl.FastPlace;
+import abyss.client.module.pack.FastPlace;
 import net.minecraft.client.MinecraftClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;

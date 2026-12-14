@@ -2,6 +2,7 @@ package abyss.client.module.pack;
 
 import abyss.client.Category;
 import abyss.client.module.Module;
+import abyss.client.module.ModuleManager;
 import abyss.client.ui.Setting;
 
 public class FastPlace extends Module {
@@ -19,6 +20,13 @@ public class FastPlace extends Module {
     private Setting addAndReturn(Setting s) {
         addSetting(s);
         return s;
+    }
+
+    public static boolean isActive() {
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            if (module instanceof FastPlace fastPlace && fastPlace.isEnabled()) return true;
+        }
+        return false;
     }
 
     @Override
