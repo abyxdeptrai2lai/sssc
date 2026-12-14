@@ -563,7 +563,7 @@ public class AbyssEspRenderer {
             || stack.isOf(Items.ANCIENT_DEBRIS) || stack.isOf(Items.NETHERITE_INGOT)
             || stack.isOf(Items.GOLD_INGOT) || stack.isOf(Items.IRON_INGOT)
             || stack.isOf(Items.TOTEM_OF_UNDYING) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)
-            || stack.isOf(Items.ENDER_PEARL) || stack.getItem() instanceof net.minecraft.item.ShulkerBoxItem;
+            || stack.isOf(Items.ENDER_PEARL);
     }
 
     private static boolean shouldDrawHealthLabel(Entity entity, MinecraftClient mc,

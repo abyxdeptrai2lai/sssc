@@ -1,6 +1,8 @@
 package abyss.client.mixin;
 
 import abyss.client.module.pack.TotemPopCount;
+import abyss.client.module.pack.ChatCoords;
+import abyss.client.module.pack.Waypoints;
 import abyss.client.modules.impl.PingSpoof;
 import abyss.client.module.pack.Velocity;
 import java.util.concurrent.Executors;
