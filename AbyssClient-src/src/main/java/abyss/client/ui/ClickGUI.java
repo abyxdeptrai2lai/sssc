@@ -158,8 +158,9 @@ public class ClickGUI extends Screen {
     }
 
     private void layout() {
-        panelW = Math.min(width - 24, Math.min(760, Math.max(480, (int)(width * 0.54))));
-        panelH = Math.min(height - 24, Math.min(500, Math.max(300, (int)(height * 0.56))));
+        // Keep the menu compact instead of expanding to a large desktop-sized panel.
+        panelW = Math.min(width - 24, Math.min(680, Math.max(440, (int)(width * 0.48))));
+        panelH = Math.min(height - 24, Math.min(440, Math.max(280, (int)(height * 0.50))));
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
 
