@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class WorldRendererMixin {
     @Inject(method = "renderWeather", at = @At("HEAD"), cancellable = true, require = 0)
     private void abyss$renderWeather(LightmapTextureManager manager, float tickDelta, double cameraX, double cameraY, double cameraZ, CallbackInfo ci) {
-        if (NoWeather.isActive()) {
+        if (NoWeather.shouldHideWeather()) {
             ci.cancel();
         }
     }
