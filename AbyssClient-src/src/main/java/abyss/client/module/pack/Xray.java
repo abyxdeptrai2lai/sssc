@@ -163,6 +163,16 @@ public class Xray extends Module {
         scanRequested = true;
     }
 
+    private void refreshChunkMeshes() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null && mc.worldRenderer != null) {
+            // BlockRenderManagerMixin filters blocks while chunk meshes are rebuilt.
+            // Force a terrain rebuild whenever Xray changes state so already-loaded
+            // chunks do not keep their old, fully-rendered meshes.
+            mc.worldRenderer.scheduleTerrainUpdate();
+        }
+    }
+
     @Override
     public void onEnable() {
         scanRequested = true;
@@ -170,6 +180,7 @@ public class Xray extends Module {
         scanResults.clear();
         foundOres.clear();
         lastOrigin = null;
+        refreshChunkMeshes();
     }
 
     @Override
@@ -179,6 +190,7 @@ public class Xray extends Module {
         scanResults.clear();
         foundOres.clear();
         lastOrigin = null;
+        refreshChunkMeshes();
     }
 
     @Override
