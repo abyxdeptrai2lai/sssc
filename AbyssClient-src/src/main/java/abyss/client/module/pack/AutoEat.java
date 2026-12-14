@@ -4,106 +4,118 @@ import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 
 public class AutoEat extends Module {
-    private final Setting hungerThresholdSetting = addAndReturn(Setting.number("HungerThreshold", 16, 2, 20, 1));
-    private final Setting healthThresholdSetting = addAndReturn(Setting.number("HealthThreshold", 14, 1, 20, 1));
-    private final Setting eatInInventorySetting = addAndReturn(Setting.bool("EatInInventory", false));
-    private final Setting avoidPoisonFoodSetting = addAndReturn(Setting.bool("AvoidPoisonFood", true));
-    private final Setting avoidRawFoodSetting = addAndReturn(Setting.bool("AvoidRawFood", false));
-    private final Setting eatCooldownSetting = addAndReturn(Setting.number("EatCooldown", 2, 0, 10, 1));
+    private final Setting hungerThreshold = addAndReturn(Setting.number("HungerThreshold", 16, 2, 20, 1));
+    private final Setting healthThreshold = addAndReturn(Setting.number("HealthThreshold", 14, 1, 20, 1));
+    private final Setting eatInInventory = addAndReturn(Setting.bool("EatInInventory", false));
+    private final Setting avoidPoisonFood = addAndReturn(Setting.bool("AvoidPoisonFood", true));
+    private final Setting avoidRawFood = addAndReturn(Setting.bool("AvoidRawFood", false));
+    private final Setting eatCooldown = addAndReturn(Setting.number("EatCooldown", 2, 0, 10, 1));
+    private final Setting switchDelay = addAndReturn(Setting.number("SwitchDelay", 0, 0, 6, 1));
 
-    private int prevSlot = -1;
-    private boolean eating = false;
-    private int waitTicks = 0;
+    private int previousSlot = -1;
+    private boolean eating;
+    private int waitTicks;
 
     public AutoEat() {
-        super("AutoEat", "Automatically switches to food and eats when hunger or health drops (Meteor logic)", Category.SURVIVAL);
-        addSetting(Setting.number("HungerTrigger", 16, 1, 20, 1));
-        addSetting(Setting.number("HealthTrigger", 14, 1, 20, 1));
-        addSetting(Setting.bool("PreferGapples", true));
-        addSetting(Setting.bool("IgnorePoison", true));
-        addSetting(Setting.bool("PauseKillAura", true));
-        addSetting(Setting.bool("PauseAutoMine", true));
-        addSetting(Setting.number("SwitchDelay", 0, 0, 6, 1));
-        setVietnamese("Tự động ăn", "Tự tìm thức ăn trong thanh dưới và ăn khi đói hoặc tụt máu");
+        super("AutoEat", "Automatically selects and eats suitable food", Category.SURVIVAL);
+        setVietnamese("Tự động ăn", "Tự tìm thức ăn trong hotbar hoặc túi đồ và ăn khi đói hoặc ít máu");
     }
 
-    private Setting addAndReturn(Setting s) {
-        addSetting(s);
-        return s;
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
     }
 
     @Override
     public void onTick() {
-        if (mc == null || mc.player == null || mc.world == null || mc.interactionManager == null) return;
+        if (mc == null || mc.player == null || mc.world == null || mc.interactionManager == null || mc.options == null) return;
+        boolean needsFood = mc.player.getHungerManager().getFoodLevel() <= hungerThreshold.getValue()
+            || mc.player.getHealth() <= healthThreshold.getValue();
+        if (!needsFood) {
+            if (eating) stopEating();
+            return;
+        }
         if (waitTicks > 0) {
             waitTicks--;
             return;
         }
 
-        boolean needsFood = mc.player.getHungerManager().getFoodLevel() <= hungerThresholdSetting.getValue()
-            || mc.player.getHealth() <= healthThresholdSetting.getValue();
-
-        if (!needsFood) {
-            if (eating) {
-                stopEating();
-            }
-            return;
-        }
-
         int foodSlot = findBestFoodSlot();
-        if (foodSlot == -1) {
+        if (foodSlot < 0) {
             if (eating) stopEating();
             return;
         }
 
         if (!eating) {
-            prevSlot = mc.player.getInventory().selectedSlot;
+            previousSlot = mc.player.getInventory().selectedSlot;
             eating = true;
+        }
+
+        if (foodSlot >= 9) {
+            int targetHotbar = findHotbarSlotForFood();
+            if (targetHotbar < 0) return;
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
+                foodSlot, targetHotbar, SlotActionType.SWAP, mc.player);
+            foodSlot = targetHotbar;
+            waitTicks = switchDelay.getValue();
+            if (waitTicks > 0) return;
         }
 
         mc.player.getInventory().selectedSlot = foodSlot;
         mc.options.useKey.setPressed(true);
         mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-        waitTicks = Math.max(0, eatCooldownSetting.getValue());
-    }
-
-    private void stopEating() {
-        mc.options.useKey.setPressed(false);
-        if (prevSlot >= 0 && prevSlot < 9 && mc.player != null) {
-            mc.player.getInventory().selectedSlot = prevSlot;
-        }
-        prevSlot = -1;
-        eating = false;
-    }
-
-    @Override
-    protected void onDisable() {
-        if (mc != null && mc.options != null) {
-            stopEating();
-        }
+        waitTicks = eatCooldown.getValue();
     }
 
     private int findBestFoodSlot() {
-        if (mc == null || mc.player == null) return -1;
         int bestSlot = -1;
         int bestNutrition = -1;
-        for (int i = 0; i < 9; i++) {
-            ItemStack st = mc.player.getInventory().getStack(i);
-            if (st.isEmpty()) continue;
-            var foodComp = st.get(net.minecraft.component.DataComponentTypes.FOOD);
-            if (foodComp == null) continue;
-            if (avoidPoisonFoodSetting.isEnabled() && !foodComp.effects().isEmpty()) {
-                continue;
-            }
-            int nutrition = foodComp.nutrition();
+        int end = eatInInventory.isEnabled() ? 36 : 9;
+        for (int i = 0; i < end; i++) {
+            ItemStack stack = mc.player.getInventory().getStack(i);
+            if (stack.isEmpty()) continue;
+            var food = stack.get(net.minecraft.component.DataComponentTypes.FOOD);
+            if (food == null) continue;
+            if (avoidPoisonFood.isEnabled() && !food.effects().isEmpty()) continue;
+            if (avoidRawFood.isEnabled() && isRawFood(stack)) continue;
+            int nutrition = food.nutrition();
             if (nutrition > bestNutrition) {
                 bestNutrition = nutrition;
                 bestSlot = i;
             }
         }
         return bestSlot;
+    }
+
+    private boolean isRawFood(ItemStack stack) {
+        return stack.isOf(Items.BEEF) || stack.isOf(Items.PORKCHOP)
+            || stack.isOf(Items.CHICKEN) || stack.isOf(Items.MUTTON)
+            || stack.isOf(Items.RABBIT) || stack.isOf(Items.COD) || stack.isOf(Items.SALMON);
+    }
+
+    private int findHotbarSlotForFood() {
+        for (int i = 0; i < 9; i++) {
+            if (mc.player.getInventory().getStack(i).isEmpty()) return i;
+        }
+        return mc.player.getInventory().selectedSlot;
+    }
+
+    private void stopEating() {
+        if (mc == null || mc.player == null || mc.options == null) return;
+        mc.options.useKey.setPressed(false);
+        if (previousSlot >= 0 && previousSlot < 9) mc.player.getInventory().selectedSlot = previousSlot;
+        previousSlot = -1;
+        eating = false;
+        waitTicks = 0;
+    }
+
+    @Override
+    protected void onDisable() {
+        stopEating();
     }
 }
