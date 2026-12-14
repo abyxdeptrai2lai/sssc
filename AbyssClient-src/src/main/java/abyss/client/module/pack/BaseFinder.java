@@ -2,6 +2,7 @@ package abyss.client.module.pack;
 
 import abyss.client.Category;
 import abyss.client.module.Module;
+import abyss.client.ui.Setting;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,10 +12,10 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
 
 public class BaseFinder extends Module {
-    private static final int RADIUS_XZ = 24;
+    private final Setting scanRadiusSetting = addAndReturn(Setting.number("ScanRadius", 24, 8, 64, 8));
     private static final int RADIUS_Y = 16;
-    private static final int MAX_TARGETS = 250;
-    private static final long SCAN_INTERVAL_MS = 300L;
+    private static final int MAX_TARGETS = 500;
+    private static final long SCAN_INTERVAL_MS = 1200L;
 
     public boolean tracerLines = true;
 
@@ -23,7 +24,14 @@ public class BaseFinder extends Module {
     private BlockPos lastOrigin = null;
 
     public BaseFinder() {
-        super("BaseFinder", "Detects player base blocks (chests, shulkers, crafting/furnaces, beacons)", Category.MISC);
+        super("BaseFinder", "Scans nearby storage and utility blocks that may indicate a player base", Category.MISC);
+        addSetting(Setting.bool("TracerLines", true));
+        setVietnamese("Tìm căn cứ", "Quét rương, thùng, shulker và khối tiện ích quanh người chơi");
+    }
+
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
     }
 
     @Override
@@ -83,7 +91,7 @@ public class BaseFinder extends Module {
     public List<BlockPos> getFoundBlocks() {
         if (!isEnabled()) return Collections.emptyList();
         rescanIfNeeded(false);
-        return foundBlocks;
+        return Collections.unmodifiableList(foundBlocks);
     }
 
     private void rescanIfNeeded(boolean force) {
@@ -107,12 +115,13 @@ public class BaseFinder extends Module {
         List<BlockPos> next = new ArrayList<>(128);
         BlockPos.Mutable pos = new BlockPos.Mutable();
 
-        int minX = origin.getX() - RADIUS_XZ;
-        int maxX = origin.getX() + RADIUS_XZ;
+        int radius = Math.max(8, Math.min(64, scanRadiusSetting.getValue()));
+        int minX = origin.getX() - radius;
+        int maxX = origin.getX() + radius;
         int minY = Math.max(mc.world.getBottomY(), origin.getY() - RADIUS_Y);
         int maxY = Math.min(mc.world.getTopY() - 1, origin.getY() + RADIUS_Y);
-        int minZ = origin.getZ() - RADIUS_XZ;
-        int maxZ = origin.getZ() + RADIUS_XZ;
+        int minZ = origin.getZ() - radius;
+        int maxZ = origin.getZ() + radius;
 
         outer:
         for (int x = minX; x <= maxX; x++) {
