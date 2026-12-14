@@ -49,6 +49,11 @@ public Nametags() {
         return s;
     }
 
+    public int getMaxTagDistance() {
+        Setting setting = getSetting("MaxTagDist");
+        return setting == null ? 64 : Math.max(8, setting.getValue());
+    }
+
     @Override
     public void onTick() {
         if (mc.player == null || mc.world == null) return;
