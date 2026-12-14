@@ -46,7 +46,7 @@ public class AbyssEspRenderer {
     private static final int MAX_RENDER_ORES = 450;
     private static final int MAX_RENDER_BASE = 250;
 
-    public static void renderAll(MinecraftClient mc, float tickDelta) {
+    public static void renderAll(MinecraftClient mc, float tickDelta, Matrix4f worldViewMatrix) {
         if (mc == null || mc.player == null || mc.world == null || mc.gameRenderer == null) return;
         ModuleManager mm = ModuleManager.getInstance();
         if (mm == null) return;
@@ -90,9 +90,10 @@ public class AbyssEspRenderer {
         if (camera == null) return;
         Vec3d camPos = camera.getPos();
 
-        MatrixStack matrices = new MatrixStack();
-        matrices.loadIdentity();
-        matrices.translate(-camPos.x, -camPos.y, -camPos.z);
+        // Use the exact view matrix supplied by WorldRenderer. A translation-only
+        // matrix drops camera rotation and makes ESP appear only in some view directions.
+        Matrix4f mat = worldViewMatrix == null ? new Matrix4f().translation(
+            (float) -camPos.x, (float) -camPos.y, (float) -camPos.z) : new Matrix4f(worldViewMatrix);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -106,7 +107,6 @@ public class AbyssEspRenderer {
         RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
-        Matrix4f mat = matrices.peek().getPositionMatrix();
         Tessellator tess = Tessellator.getInstance();
         org.joml.Vector3f cameraForward = new org.joml.Vector3f(0.0f, 0.0f, -1.0f).rotate(camera.getRotation()).normalize();
         Vec3d viewDirection = new Vec3d(cameraForward.x, cameraForward.y, cameraForward.z).normalize();
