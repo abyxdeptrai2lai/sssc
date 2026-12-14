@@ -18,6 +18,8 @@ public class ArmorHUD extends Module {
         setVietnamese("Bảng giáp", "Tùy chỉnh chi tiết cho Bảng giáp (ArmorHUD)");
     }
 
+    public static ArmorHUD getInstance() { return instance; }
+
     public static boolean isActive() {
         return instance != null && instance.isEnabled();
     }
