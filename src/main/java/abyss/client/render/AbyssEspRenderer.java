@@ -1,6 +1,7 @@
 package abyss.client.render;
 
 import abyss.client.module.Module;
+import abyss.client.util.FriendManager;
 import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.BaseFinder;
 import abyss.client.module.pack.BedESP;
@@ -242,8 +243,10 @@ public class AbyssEspRenderer {
                     Box b = interpolatedBox(e, tickDelta).expand(0.05);
                     if (boolSetting(playerEspModule, "ShowBox", true)
                             || boolSetting(playerEspModule, "PlayerBox3D", true)) {
+                        boolean friend = e instanceof PlayerEntity friendPlayer && FriendManager.isFriend(friendPlayer);
                         addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                            (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                            (float) b.maxX, (float) b.maxY, (float) b.maxZ,
+                            friend ? 0.20f : 0.10f, friend ? 1.0f : 0.95f, friend ? 0.25f : 1.00f, 0.95f);
                     }
                     if (boolSetting(playerEspModule, "ShowTracer", false)
                             || boolSetting(playerEspModule, "Tracers", false)

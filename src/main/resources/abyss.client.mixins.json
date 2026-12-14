@@ -15,6 +15,7 @@
     "BlockRenderManagerMixin",
     "ZoomFovMixin",
     "KeyboardHandler",
+    "MouseFriendMixin",
     "ClientCommonNetworkHandlerMixin",
     "ClientTickMixin",
     "ClientPlayerEntityMixin",
