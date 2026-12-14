@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerSlowMixin {
     @Inject(method = "slowMovement(Lnet/minecraft/block/BlockState;Lnet/minecraft/util/math/Vec3d;)V",
             at = @At("HEAD"), cancellable = true, require = 0)
-    private void abyss$noCobwebSlow(BlockState state, Vec3d multiplier, CallbackInfo ci) {
-        if ((Object)this instanceof ClientPlayerEntity && NoSlow.shouldCancelWebSlowdown(state)) {
+    private void abyss$noBlockSlow(BlockState state, Vec3d multiplier, CallbackInfo ci) {
+        if ((Object)this instanceof ClientPlayerEntity && NoSlow.shouldCancelBlockSlowdown(state)) {
             ci.cancel();
         }
     }

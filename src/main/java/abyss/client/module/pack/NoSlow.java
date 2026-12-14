@@ -6,6 +6,9 @@ import abyss.client.ui.Setting;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.BowItem;
+import net.minecraft.item.CrossbowItem;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 
@@ -17,12 +20,18 @@ public class NoSlow extends Module {
         if (active.isEmpty()) return false;
         boolean food = active.contains(DataComponentTypes.FOOD);
         if (food && (enabled("NoSlowEat", true) || enabled("EatingNoSlow", true))) return true;
-        return false;
+        if (active.isOf(Items.SHIELD)
+                && (enabled("NoSlowShield", true) || enabled("ShieldNoSlow", true))) return true;
+        return (active.getItem() instanceof BowItem || active.getItem() instanceof CrossbowItem)
+            && enabled("BowNoSlow", true);
     }
-    public static boolean shouldCancelWebSlowdown(BlockState state) {
-        return instance != null && instance.isEnabled() && state != null
-            && state.isOf(Blocks.COBWEB)
+    public static boolean shouldCancelBlockSlowdown(BlockState state) {
+        if (instance == null || !instance.isEnabled() || state == null) return false;
+        boolean cobweb = state.isOf(Blocks.COBWEB)
             && (enabled("NoSlowWeb", true) || enabled("CobwebNoSlow", true));
+        boolean soulSand = (state.isOf(Blocks.SOUL_SAND) || state.isOf(Blocks.SOUL_SOIL))
+            && enabled("SoulSandNoSlow", true);
+        return cobweb || soulSand;
     }
     private static boolean enabled(String name, boolean fallback) {
         Setting setting = instance == null ? null : instance.getSetting(name);
