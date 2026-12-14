@@ -22,18 +22,19 @@ import org.lwjgl.glfw.GLFW;
  * Middle click: bind a key; Escape clears the bind to NONE.
  */
 public class ClickGUI extends Screen {
-    private static final int BG = 0xB9080A10;
-    private static final int FRAME = 0xF015161C;
-    private static final int HEADER = 0xFF17181E;
-    private static final int BAR = 0xFF1A1B22;
-    private static final int PANEL = 0xFF181A22;
-    private static final int CARD = 0xFF1E2027;
-    private static final int CARD_HOVER = 0xFF252731;
-    private static final int BORDER = 0xFF252731;
-    private static final int ACCENT = 0xFF665BFF;
-    private static final int TEXT = 0xFFF3F3F7;
-    private static final int MUTED = 0xFF858792;
-    private static final int OFF = 0xFF30323B;
+    private static final int BG = 0xB9070912;
+    private static final int FRAME = 0xF5121420;
+    private static final int HEADER = 0xFF171A2A;
+    private static final int BAR = 0xFF1B2032;
+    private static final int PANEL = 0xFF1B2030;
+    private static final int CARD = 0xFF242B40;
+    private static final int CARD_HOVER = 0xFF303A56;
+    private static final int BORDER = 0xFF39435E;
+    private static final int ACCENT = 0xFF8B6CFF;
+    private static final int ACCENT_2 = 0xFF36D6D0;
+    private static final int TEXT = 0xFFF4F5FF;
+    private static final int MUTED = 0xFF9AA5C2;
+    private static final int OFF = 0xFF343C52;
 
     private enum Group {
         COMBAT("Combat"),
@@ -179,6 +180,31 @@ public class ClickGUI extends Screen {
         settingsListY = gridY + 50;
     }
 
+    private void fillRound(DrawContext c, int x, int y, int w, int h, int color, int radius) {
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        for (int row = 0; row < h; row++) {
+            int inset = 0;
+            if (row < r) { double dy = r - row - 0.5; inset = r - (int)Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy))); }
+            else if (row >= h - r) { double dy = row - (h - r) + 0.5; inset = r - (int)Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy))); }
+            c.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
+    }
+
+    private int mixColor(int a, int b, float t) {
+        int aa=(a>>>24)&255, ar=(a>>>16)&255, ag=(a>>>8)&255, ab=a&255;
+        int ba=(b>>>24)&255, br=(b>>>16)&255, bg=(b>>>8)&255, bb=b&255;
+        return ((int)(aa+(ba-aa)*t)<<24)|((int)(ar+(br-ar)*t)<<16)|((int)(ag+(bg-ag)*t)<<8)|(int)(ab+(bb-ab)*t);
+    }
+
+    private void fillRoundGradient(DrawContext c, int x, int y, int w, int h, int top, int bottom, int radius) {
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        for (int row = 0; row < h; row++) {
+            int inset = 0;
+            if (row < r) { double dy = r - row - 0.5; inset = r - (int)Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy))); }
+            else if (row >= h - r) { double dy = row - (h - r) + 0.5; inset = r - (int)Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy))); }
+            c.fill(x + inset, y + row, x + w - inset, y + row + 1, mixColor(top, bottom, h <= 1 ? 0 : row / (float)(h - 1)));
+        }
+    }
     private void drawBorder(DrawContext c, int x, int y, int w, int h, int color) {
         c.fill(x, y, x + w, y + 1, color);
         c.fill(x, y + h - 1, x + w, y + h, color);
@@ -188,8 +214,8 @@ public class ClickGUI extends Screen {
 
     private void drawTab(DrawContext c, String label, int x, int y, boolean active) {
         int w = textRenderer.getWidth(label) + 24;
-        c.fill(x, y, x + w, y + 25, active ? 0xFF202129 : BAR);
-        if (active) c.fill(x, y + 22, x + w, y + 25, ACCENT);
+        fillRound(c, x, y, w, 25, active ? 0xFF303653 : BAR, 8);
+        if (active) fillRoundGradient(c, x + 7, y + 22, w - 14, 2, ACCENT, ACCENT_2, 1);
         c.drawTextWithShadow(textRenderer, label, x + 10, y + 8, active ? TEXT : MUTED);
     }
 
@@ -199,14 +225,16 @@ public class ClickGUI extends Screen {
         if (listDirty) rebuildVisible();
 
         c.fill(0, 0, width, height, BG);
-        c.fill(panelX, panelY, panelX + panelW, panelY + panelH, FRAME);
+        fillRound(c, panelX + 2, panelY + 3, panelW, panelH, 0x90000000, 16);
+        fillRound(c, panelX, panelY, panelW, panelH, FRAME, 16);
         drawBorder(c, panelX, panelY, panelW, panelH, BORDER);
 
-        c.fill(panelX, panelY, panelX + panelW, panelY + 36, HEADER);
+        fillRound(c, panelX + 1, panelY + 1, panelW - 2, 40, HEADER, 15);
+        fillRoundGradient(c, panelX + 14, panelY + 37, panelW - 28, 2, ACCENT, ACCENT_2, 1);
         c.drawTextWithShadow(textRenderer, "ABYSS", panelX + 14, panelY + 11, TEXT);
         c.drawTextWithShadow(textRenderer, "CLIENT", panelX + 96, panelY + 12, MUTED);
 
-        c.fill(searchX, searchY, searchX + searchW, searchY + 24, 0xFF111218);
+        fillRound(c, searchX, searchY, searchW, 24, 0xFF12182A, 9);
         drawBorder(c, searchX, searchY, searchW, 24, searchFocused ? ACCENT : BORDER);
         String searchText = search.isEmpty() ? "Search modules" : "Search: " + search;
         c.drawTextWithShadow(textRenderer, searchText, searchX + 9, searchY + 8, search.isEmpty() ? MUTED : TEXT);
@@ -234,7 +262,7 @@ public class ClickGUI extends Screen {
         }
 
         if (listDirty) rebuildVisible();
-        c.fill(gridX, gridY, gridX + gridW, gridBottom, BAR);
+        fillRound(c, gridX, gridY, gridW, gridBottom - gridY, BAR, 13);
         c.drawTextWithShadow(textRenderer, group.label.toUpperCase(Locale.ROOT), gridX + 10, gridY + 10, TEXT);
         c.drawTextWithShadow(textRenderer, visible.size() + " modules", gridX + gridW - 82, gridY + 10, MUTED);
 
@@ -252,13 +280,14 @@ public class ClickGUI extends Screen {
             boolean hover = mouseX >= x && mouseX <= x + cardW && mouseY >= y && mouseY <= y + cardH;
             boolean enabled = module.isEnabled();
 
-            c.fill(x, y, x + cardW, y + cardH, hover ? CARD_HOVER : CARD);
+            fillRound(c, x, y, cardW, cardH, hover ? CARD_HOVER : CARD, 10);
             drawBorder(c, x, y, cardW, cardH, binding == module ? 0xFFFFD479 : (selected == module ? ACCENT : BORDER));
-            c.drawTextWithShadow(textRenderer, "?", x + 16, y + 16, MUTED);
+            fillRoundGradient(c, x + 1, y + 8, 3, cardH - 16, enabled ? ACCENT : BORDER, enabled ? ACCENT_2 : BORDER, 2);
+            c.drawTextWithShadow(textRenderer, "◆", x + 10, y + 12, enabled ? ACCENT_2 : MUTED);
 
             int toggleX = x + cardW - 50;
             int toggleY = y + 8;
-            c.fill(toggleX, toggleY, toggleX + 28, toggleY + 13, enabled ? ACCENT : OFF);
+            fillRound(c, toggleX, toggleY, 28, 13, enabled ? ACCENT : OFF, 7);
             c.fill(enabled ? toggleX + 16 : toggleX + 2, toggleY + 2,
                    enabled ? toggleX + 26 : toggleX + 12, toggleY + 11, 0xFFF7F7FA);
             c.drawTextWithShadow(textRenderer, "⋮", x + cardW - 20, y + 11, MUTED);
@@ -275,7 +304,7 @@ public class ClickGUI extends Screen {
     }
 
     private void renderSettings(DrawContext c, int mouseX, int mouseY) {
-        c.fill(settingsX, gridY, settingsX + settingsW, gridBottom, PANEL);
+        fillRound(c, settingsX, gridY, settingsW, gridBottom - gridY, PANEL, 13);
         drawBorder(c, settingsX, gridY, settingsW, gridBottom - gridY, BORDER);
         c.drawTextWithShadow(textRenderer, "SETTINGS", settingsX + 16, gridY + 14, TEXT);
         c.drawTextWithShadow(textRenderer, selected.getName(), settingsX + 16, gridY + 40, ACCENT);
@@ -296,7 +325,7 @@ public class ClickGUI extends Screen {
             Setting setting = settings.get(i);
             int row = i - settingsScroll;
             int y = settingsListY + row * rowHeight;
-            c.fill(settingsX + 8, y, settingsX + settingsW - 8, y + 20, CARD);
+            fillRound(c, settingsX + 8, y, settingsW - 16, 20, CARD, 7);
             String label = ViSettingTranslator.translate(setting.getName());
             c.drawTextWithShadow(textRenderer, label, settingsX + 12, y + 6, TEXT);
 
