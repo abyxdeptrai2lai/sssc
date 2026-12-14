@@ -3,7 +3,7 @@ package abyss.client.mixin;
 import abyss.client.module.pack.NoOverlay;
 import abyss.client.modules.impl.Zoom;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.item.ItemStack;
+import net.minecraft.item.ItemStack;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.util.math.MatrixStack;
