@@ -18,6 +18,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
@@ -45,6 +46,10 @@ import org.joml.Matrix4f;
 public class AbyssEspRenderer {
     private static final int MAX_RENDER_ORES = 450;
     private static final int MAX_RENDER_BASE = 250;
+    private static long lastSpecialBlockScan = Long.MIN_VALUE;
+    private static net.minecraft.world.World lastSpecialBlockWorld;
+    private static BlockPos lastSpecialBlockCenter;
+    private static List<BlockPos> cachedSpecialBlocks = List.of();
 
     public static void renderAll(MinecraftClient mc, float tickDelta, Matrix4f worldViewMatrix) {
         if (mc == null || mc.player == null || mc.world == null || mc.gameRenderer == null) return;
@@ -61,6 +66,8 @@ public class AbyssEspRenderer {
         ChestESP chestEspModule = null;
         ShulkerESP shulkerEspModule = null;
         SpawnerESP spawnerEspModule = null;
+        abyss.client.module.pack.BlockESP blockEspModule = null;
+        abyss.client.module.pack.BedESP bedEspModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
@@ -74,6 +81,8 @@ public class AbyssEspRenderer {
             else if (m instanceof ChestESP chest) chestEspModule = chest;
             else if (m instanceof ShulkerESP shulker) shulkerEspModule = shulker;
             else if (m instanceof SpawnerESP spawner) spawnerEspModule = spawner;
+            else if (m instanceof abyss.client.module.pack.BlockESP blockEsp) blockEspModule = blockEsp;
+            else if (m instanceof abyss.client.module.pack.BedESP bedEsp) bedEspModule = bedEsp;
         }
 
         boolean playerEspOn = playerEspModule != null;
@@ -84,7 +93,9 @@ public class AbyssEspRenderer {
         boolean chestEspOn = chestEspModule != null;
         boolean shulkerEspOn = shulkerEspModule != null;
         boolean spawnerEspOn = spawnerEspModule != null;
-        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn) return;
+        boolean blockEspOn = blockEspModule != null;
+        boolean bedEspOn = bedEspModule != null;
+        if (xray == null && baseFinder == null && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !bedEspOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -260,6 +271,40 @@ public class AbyssEspRenderer {
             try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
         }
 
+        if (blockEspOn || bedEspOn) {
+            List<BlockPos> specialBlocks = getSpecialBlocks(mc, blockEspModule, bedEspModule);
+            BufferBuilder specialLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+            int rendered = 0;
+            for (BlockPos pos : specialBlocks) {
+                if (rendered >= 500) break;
+                Block block = mc.world.getBlockState(pos).getBlock();
+                double distanceSq = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                float r = 0.25f, g = 0.85f, b = 1.0f;
+                boolean show = false;
+                if (blockEspOn && isBlockEspTarget(block, blockEspModule)) {
+                    int range = numberSetting(blockEspModule, "SearchRange",
+                        numberSetting(blockEspModule, "BlockScan", 32));
+                    show = distanceSq <= (double) range * range;
+                    if (block == Blocks.ANCIENT_DEBRIS) { r = 1.0f; g = 0.2f; b = 0.75f; }
+                    else if (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE) { r = 0.1f; g = 0.9f; b = 1.0f; }
+                    else if (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE) { r = 0.1f; g = 1.0f; b = 0.25f; }
+                    else if (block == Blocks.SPAWNER) { r = 1.0f; g = 0.35f; b = 0.1f; }
+                    else if (block == Blocks.NETHER_PORTAL) { r = 0.7f; g = 0.2f; b = 1.0f; }
+                } else if (bedEspOn && mc.world.getBlockState(pos).isIn(BlockTags.BEDS)) {
+                    int range = Math.min(numberSetting(bedEspModule, "BedRange", 48),
+                        numberSetting(bedEspModule, "MaxBedDist", 64));
+                    show = distanceSq <= (double) range * range;
+                    r = 1.0f; g = 0.35f; b = 0.55f;
+                }
+                if (show) {
+                    addBoxLines(specialLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, r, g, b, 1.0f);
+                    rendered++;
+                }
+            }
+            try { BufferRenderer.drawWithGlobalProgram(specialLines.end()); } catch (Exception ignored) {}
+        }
+
         if (chestEspOn || shulkerEspOn || spawnerEspOn) {
             int cx = mc.player.getChunkPos().x;
             int cz = mc.player.getChunkPos().z;
@@ -316,6 +361,56 @@ public class AbyssEspRenderer {
             || id.contains("emerald") || id.contains("gold_ingot") || id.contains("iron_ingot")
             || id.contains("totem_of_undying") || id.contains("enchanted_golden_apple")
             || id.contains("shulker_box") || id.contains("elytra");
+    }
+
+    private static List<BlockPos> getSpecialBlocks(MinecraftClient mc,
+            abyss.client.module.pack.BlockESP blockEsp, abyss.client.module.pack.BedESP bedEsp) {
+        long now = mc.world.getTime();
+        BlockPos center = mc.player.getBlockPos();
+        if (lastSpecialBlockWorld == mc.world && lastSpecialBlockCenter != null
+                && lastSpecialBlockCenter.getSquaredDistance(center) < 16
+                && now - lastSpecialBlockScan < 10) {
+            return cachedSpecialBlocks;
+        }
+
+        int range = 16;
+        if (blockEsp != null) range = Math.max(range, Math.min(32,
+            numberSetting(blockEsp, "SearchRange", numberSetting(blockEsp, "BlockScan", 32))));
+        if (bedEsp != null) range = Math.max(range, Math.min(32,
+            numberSetting(bedEsp, "BedRange", 32)));
+        int minY = Math.max(mc.world.getBottomY(), center.getY() - 12);
+        int maxY = Math.min(mc.world.getTopYInclusive(), center.getY() + 12);
+        java.util.ArrayList<BlockPos> found = new java.util.ArrayList<>();
+        BlockPos.Mutable mutable = new BlockPos.Mutable();
+        for (int x = center.getX() - range; x <= center.getX() + range; x++) {
+            for (int z = center.getZ() - range; z <= center.getZ() + range; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    mutable.set(x, y, z);
+                    Block block = mc.world.getBlockState(mutable).getBlock();
+                    if (blockEsp != null && isBlockEspTarget(block, blockEsp)) {
+                        found.add(mutable.toImmutable());
+                    } else if (bedEsp != null && mc.world.getBlockState(mutable).isIn(BlockTags.BEDS)) {
+                        found.add(mutable.toImmutable());
+                    }
+                }
+            }
+        }
+        lastSpecialBlockWorld = mc.world;
+        lastSpecialBlockCenter = center.toImmutable();
+        lastSpecialBlockScan = now;
+        cachedSpecialBlocks = List.copyOf(found);
+        return cachedSpecialBlocks;
+    }
+
+    private static boolean isBlockEspTarget(Block block, abyss.client.module.pack.BlockESP module) {
+        if (module == null) return false;
+        if (block == Blocks.ANCIENT_DEBRIS && boolSetting(module, "AncientDebris", true)) return true;
+        if ((block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE)
+                && boolSetting(module, "DiamondOre", true)) return true;
+        if ((block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE)
+                && boolSetting(module, "EmeraldOre", true)) return true;
+        if (block == Blocks.SPAWNER && boolSetting(module, "SpawnerBlock", true)) return true;
+        return block == Blocks.NETHER_PORTAL && boolSetting(module, "PortalBlock", false);
     }
 
     private static Box interpolatedBox(Entity entity, float tickDelta) {
