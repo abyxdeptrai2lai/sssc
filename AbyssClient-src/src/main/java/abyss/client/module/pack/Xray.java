@@ -16,8 +16,8 @@ import net.minecraft.util.math.BlockPos;
 /** Incremental Xray scan; block lookups are spread across client ticks. */
 public class Xray extends Module {
     private static volatile Xray INSTANCE;
-    private static final int RADIUS_XZ = 12;
-    private static final int RADIUS_Y = 8;
+    private static final int RADIUS_XZ = 16;
+    private static final int RADIUS_Y = 16;
     private static final int MAX_ORES = 450;
     private static final int CHECKS_PER_TICK = 400;
     private static final long SCAN_INTERVAL_MS = 1800L;
