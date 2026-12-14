@@ -384,6 +384,11 @@ public class AbyssEspRenderer {
                         float r = 1.0f;
                         float g = isPlayer ? 0.35f : (isHostile ? 0.75f : 0.90f);
                         float bCol = isPlayer ? 0.35f : (isHostile ? 0.20f : 0.35f);
+                        if (boolSetting(tracersModule, "DistanceColor", true)) {
+                            float factor = (float)Math.min(1.0, mc.player.distanceTo(e) / Math.max(1.0, range));
+                            g = 1.0f - factor * 0.75f;
+                            bCol = factor * 0.85f;
+                        }
                         addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                             (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
                     }
@@ -450,17 +455,57 @@ public class AbyssEspRenderer {
                                 float cb = shulker ? 1.0f : (enderChest ? 0.95f : 0.10f);
                                 addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                     pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, cr, cg, cb, 1.0f);
+                                if (boolSetting(chestEspModule, "Tracers", false)) {
+                                    addLine(blockLines, mat, (float)rayOrigin.x, (float)rayOrigin.y, (float)rayOrigin.z,
+                                        pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, cr, cg, cb, 0.9f);
+                                }
                             }
                         }
-                        if (shulkerEspOn && be instanceof ShulkerBoxBlockEntity
+                        if (shulkerEspOn && be instanceof ShulkerBoxBlockEntity shulker
                                 && distance <= Math.pow(numberSetting(shulkerEspModule, "MaxShulkerDist", 96), 2)) {
+                            float sr = 0.75f, sg = 0.25f, sb = 1.0f;
+                            if (boolSetting(shulkerEspModule, "ColorByDye", true)) {
+                                String id = mc.world.getBlockState(pos).getBlock().getTranslationKey();
+                                if (id.contains("red_")) { sr=0.95f; sg=0.20f; sb=0.20f; }
+                                else if (id.contains("blue_")) { sr=0.20f; sg=0.35f; sb=0.95f; }
+                                else if (id.contains("green_")) { sr=0.20f; sg=0.75f; sb=0.25f; }
+                                else if (id.contains("yellow_")) { sr=0.95f; sg=0.85f; sb=0.20f; }
+                                else if (id.contains("purple_")) { sr=0.60f; sg=0.25f; sb=0.85f; }
+                                else if (id.contains("pink_")) { sr=0.95f; sg=0.50f; sb=0.70f; }
+                                else if (id.contains("black_")) { sr=0.18f; sg=0.18f; sb=0.18f; }
+                                else if (id.contains("white_")) { sr=0.95f; sg=0.95f; sb=0.95f; }
+                                else if (id.contains("orange_")) { sr=0.95f; sg=0.50f; sb=0.15f; }
+                                else if (id.contains("cyan_")) { sr=0.20f; sg=0.75f; sb=0.80f; }
+                            }
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
+                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, sr, sg, sb, 1.0f);
+                            if (boolSetting(shulkerEspModule, "TracersToShulker", false)) {
+                                addLine(blockLines, mat, (float)rayOrigin.x, (float)rayOrigin.y, (float)rayOrigin.z,
+                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, sr, sg, sb, 0.9f);
+                            }
+                            if (boolSetting(shulkerEspModule, "ShowContents", true)) {
+                                int occupied = 0;
+                                for (int slot = 0; slot < shulker.size(); slot++) {
+                                    if (!shulker.getStack(slot).isEmpty()) occupied++;
+                                }
+                                drawWorldPositionLabel(mc, camera, camPos,
+                                    new Vec3d(pos.getX() + 0.5, pos.getY() + 1.15, pos.getZ() + 0.5),
+                                    "Shulker " + occupied + " stacks", 0xFFDDAAFF);
+                            }
                         }
                         if (spawnerEspOn && be instanceof MobSpawnerBlockEntity
                                 && distance <= Math.pow(numberSetting(spawnerEspModule, "MaxSpawnerDist", 96), 2)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.35f, 0.15f, 1.0f);
+                            if (boolSetting(spawnerEspModule, "TracersToSpawner", false)) {
+                                addLine(blockLines, mat, (float)rayOrigin.x, (float)rayOrigin.y, (float)rayOrigin.z,
+                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 1.0f, 0.35f, 0.15f, 0.9f);
+                            }
+                            if (boolSetting(spawnerEspModule, "ShowSpawnerType", true)) {
+                                drawWorldPositionLabel(mc, camera, camPos,
+                                    new Vec3d(pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5),
+                                    "Spawner", 0xFFFF9966);
+                            }
                         }
                     }
                 }
