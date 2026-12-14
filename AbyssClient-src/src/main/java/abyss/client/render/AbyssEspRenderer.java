@@ -47,10 +47,6 @@ public class AbyssEspRenderer {
     private static final int MAX_RENDER_BASE = 250;
 
     public static void renderAll(MinecraftClient mc, float tickDelta) {
-        renderAll(mc);
-    }
-
-    public static void renderAll(MinecraftClient mc) {
         if (mc == null || mc.player == null || mc.world == null || mc.gameRenderer == null) return;
         ModuleManager mm = ModuleManager.getInstance();
         if (mm == null) return;
@@ -112,7 +108,9 @@ public class AbyssEspRenderer {
 
         Matrix4f mat = matrices.peek().getPositionMatrix();
         Tessellator tess = Tessellator.getInstance();
-        Vec3d rayOrigin = mc.player.getEyePos().add(Vec3d.fromPolar(camera.getPitch(), camera.getYaw()).multiply(0.35));
+        Vec3d viewDirection = Vec3d.fromPolar(camera.getPitch(), camera.getYaw()).normalize();
+        // Tracers begin at the camera center, aligned with the screen crosshair.
+        Vec3d rayOrigin = camPos.add(viewDirection.multiply(0.18));
 
         if (xray != null) {
             List<BlockPos> ores = xray.getFoundOres();
@@ -183,7 +181,7 @@ public class AbyssEspRenderer {
                 if (e == null || e == mc.player || !e.isAlive()) continue;
 
                 if (playerEspOn && e instanceof PlayerEntity && boolSetting(playerEspModule, "ShowBox", true)) {
-                    Box b = e.getBoundingBox().expand(0.05);
+                    Box b = interpolatedBox(e, tickDelta).expand(0.05);
                     addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
                         (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
                 }
@@ -204,7 +202,7 @@ public class AbyssEspRenderer {
                                             numberSetting(mobEspModule, "MaxMobDist", 64));
                     if ((hostileOnly ? hostileAllowed : hostileAllowed || passiveAllowed)
                             && mc.player.squaredDistanceTo(e) <= (double) mobRange * mobRange) {
-                        Box b = e.getBoundingBox().expand(0.04);
+                        Box b = interpolatedBox(e, tickDelta).expand(0.04);
                         float red = hostileAllowed ? 1.0f : 0.20f;
                         float green = hostileAllowed ? 0.20f : 0.95f;
                         addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
@@ -234,7 +232,7 @@ public class AbyssEspRenderer {
                     int range = Math.min(numberSetting(tracersModule, "TracerRange", 64),
                                          numberSetting(tracersModule, "MaxTraceDist", 128));
                     if (traceTarget && mc.player.squaredDistanceTo(e) <= (double) range * range) {
-                        Vec3d targetCenter = e.getBoundingBox().getCenter();
+                        Vec3d targetCenter = interpolatedBox(e, tickDelta).getCenter();
                         float r = 1.0f;
                         float g = isPlayer ? 0.35f : (isHostile ? 0.75f : 0.90f);
                         float bCol = isPlayer ? 0.35f : (isHostile ? 0.20f : 0.35f);
@@ -288,6 +286,11 @@ public class AbyssEspRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    private static Box interpolatedBox(Entity entity, float tickDelta) {
+        Vec3d lerped = entity.getLerpedPos(tickDelta);
+        return entity.getBoundingBox().offset(lerped.subtract(entity.getPos()));
     }
 
     private static boolean boolSetting(Module module, String name, boolean fallback) {
