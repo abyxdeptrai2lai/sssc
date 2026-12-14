@@ -6,9 +6,7 @@
   "mixins": [
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
-    "ClientPlayerEntityMixin",
-    "PlayerSlowMixin",
-    "ParticleManagerMixin"
+    "ClientPlayerEntityMixin"
   ],
   "client": [
     "AbyssHudMixin",
@@ -20,6 +18,8 @@
     "ClientCommonNetworkHandlerMixin",
     "ClientTickMixin",
     "ClientPlayerEntityMixin",
+    "PlayerSlowMixin",
+    "ParticleManagerMixin",
     "FastBreakBlockStateMixin",
     "FastBreakInteractionMixin",
     "RenderTickCounterMixin",
