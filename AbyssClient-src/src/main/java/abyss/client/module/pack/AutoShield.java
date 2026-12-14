@@ -3,26 +3,63 @@ package abyss.client.module.pack;
 import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.ui.Setting;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.projectile.PersistentProjectileEntity;
 
 public class AutoShield extends Module {
-    private final Setting s0 = addAndReturn(Setting.number("HealthTrigger", 12, 2, 20, 1));
-    private final Setting s1 = addAndReturn(Setting.bool("BlockExplosions", true));
+    private final Setting healthTrigger = addAndReturn(Setting.number("HealthTrigger", 12, 2, 20, 1));
+    private final Setting blockExplosions = addAndReturn(Setting.bool("BlockExplosions", true));
+    private final Setting triggerRange = addAndReturn(Setting.number("TriggerRange", 4, 2, 8, 1));
+    private final Setting blockArrows = addAndReturn(Setting.bool("BlockArrows", true));
+    private final Setting blockMelee = addAndReturn(Setting.bool("BlockMelee", true));
 
     public AutoShield() {
-        super("AutoShield", "AutoShield (PVP)", Category.PVP);
-        addSetting(Setting.number("TriggerRange", 4, 2, 8, 1));
-        addSetting(Setting.bool("BlockArrows", true));
-        addSetting(Setting.bool("BlockMelee", true));
-        setVietnamese("Tự giơ khiên", "Tùy chỉnh chi tiết cho Tự giơ khiên (AutoShield)");
+        super("AutoShield", "Raises a held shield when a nearby threat is detected", Category.PVP);
+        setVietnamese("Tự giơ khiên", "Tự dùng khiên đang cầm khi có mối đe dọa ở gần");
     }
 
-    private Setting addAndReturn(Setting s) {
-        addSetting(s);
-        return s;
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
     }
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        if (mc == null || mc.player == null || mc.world == null || mc.options == null) return;
+
+        boolean hasShield = mc.player.getOffHandStack().isOf(net.minecraft.item.Items.SHIELD)
+            || mc.player.getMainHandStack().isOf(net.minecraft.item.Items.SHIELD);
+        if (!hasShield) {
+            mc.options.useKey.setPressed(false);
+            return;
+        }
+
+        double range = triggerRange.getValue();
+        boolean lowHealth = mc.player.getHealth() <= healthTrigger.getValue();
+        boolean threat = false;
+
+        for (Entity entity : mc.world.getOtherEntities(mc.player,
+                mc.player.getBoundingBox().expand(range))) {
+            if (!entity.isAlive() || mc.player.squaredDistanceTo(entity) > range * range) continue;
+            if (blockArrows.isEnabled() && entity instanceof PersistentProjectileEntity projectile
+                    && projectile.getOwner() != mc.player) {
+                threat = true;
+                break;
+            }
+            if (blockMelee.isEnabled() && entity instanceof HostileEntity) {
+                threat = true;
+                break;
+            }
+        }
+
+        // BlockExplosions is reserved for a future explicit explosion predictor;
+        // do not hold the shield continuously based on a guessed explosion.
+        mc.options.useKey.setPressed(threat || (lowHealth && threat));
+    }
+
+    @Override
+    protected void onDisable() {
+        if (mc != null && mc.options != null) mc.options.useKey.setPressed(false);
     }
 }
