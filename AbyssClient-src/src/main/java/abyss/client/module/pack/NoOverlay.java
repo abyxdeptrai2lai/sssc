@@ -6,36 +6,36 @@ import abyss.client.ui.Setting;
 
 public class NoOverlay extends Module {
     private static NoOverlay instance;
-    private final Setting s0 = addAndReturn(Setting.bool("NoFireOverlay", true));
-    private final Setting s1 = addAndReturn(Setting.bool("NoWaterOverlay", true));
-    private final Setting s2 = addAndReturn(Setting.bool("NoBlindness", true));
+    private final Setting noFire = addAndReturn(Setting.bool("NoFireOverlay", true));
+    private final Setting noWater = addAndReturn(Setting.bool("NoWaterOverlay", true));
+    private final Setting noBlindness = addAndReturn(Setting.bool("NoBlindness", true));
+    private final Setting noPumpkin = addAndReturn(Setting.bool("NoPumpkinOverlay", true));
+    private final Setting noTotemPop = addAndReturn(Setting.bool("NoTotemPopAnim", false));
+    private final Setting noHurtCam = addAndReturn(Setting.bool("NoHurtCam", true));
+    private final Setting noNausea = addAndReturn(Setting.bool("NoNausea", true));
 
     public NoOverlay() {
         super("NoOverlay", "NoOverlay (ESP)", Category.ESP);
         instance = this;
-        addSetting(Setting.bool("NoPumpkinOverlay", true));
-        addSetting(Setting.bool("NoTotemPopAnim", false));
-        addSetting(Setting.bool("NoHurtCam", true));
-        addSetting(Setting.bool("NoNausea", true));
-        setVietnamese("Bỏ che màn hình", "Tùy chỉnh chi tiết cho Bỏ che màn hình (NoOverlay)");
+        setVietnamese("Bỏ che màn hình", "Tắt riêng từng hiệu ứng che màn hình");
+    }
+
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
     }
 
     public static NoOverlay getInstance() { return instance; }
-
-    public boolean shouldHideOverlays() {
-        return getSetting("NoFireOverlay").isEnabled()
-            || getSetting("NoWaterOverlay").isEnabled()
-            || getSetting("NoBlindness").isEnabled()
-            || getSetting("NoPumpkinOverlay").isEnabled();
-    }
-
-    private Setting addAndReturn(Setting s) {
-        addSetting(s);
-        return s;
-    }
+    public boolean hideFire() { return noFire.isEnabled(); }
+    public boolean hideWater() { return noWater.isEnabled(); }
+    public boolean hideBlindness() { return noBlindness.isEnabled(); }
+    public boolean hidePumpkin() { return noPumpkin.isEnabled(); }
+    public boolean hideTotemPop() { return noTotemPop.isEnabled(); }
+    public boolean hideHurtCam() { return noHurtCam.isEnabled(); }
+    public boolean hideNausea() { return noNausea.isEnabled(); }
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        // Individual overlays are cancelled by their corresponding render hooks.
     }
 }
