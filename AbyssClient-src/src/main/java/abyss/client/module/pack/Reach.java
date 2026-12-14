@@ -8,9 +8,9 @@ import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.player.PlayerEntity;
 
 public class Reach extends Module {
-    private final Setting extraReach = addAndReturn(Setting.number("ExtraReach", 1, 0, 4, 1));
-    private final Setting entityReachPct = addAndReturn(Setting.number("EntityReachPct", 115, 100, 200, 5));
-    private final Setting blockReachPct = addAndReturn(Setting.number("BlockReachPct", 120, 100, 200, 5));
+    private final Setting extraReach = addAndReturn(Setting.number("ExtraReach", 2, 0, 6, 1));
+    private final Setting entityReachPct = addAndReturn(Setting.number("EntityReachPct", 150, 100, 250, 5));
+    private final Setting blockReachPct = addAndReturn(Setting.number("BlockReachPct", 180, 100, 300, 5));
     private final Setting creativeBypass = addAndReturn(Setting.bool("CreativeBypass", false));
 
     private PlayerEntity trackedPlayer;
