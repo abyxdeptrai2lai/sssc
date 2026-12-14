@@ -51,7 +51,6 @@ public class AutoBuff extends Module {
             mc.options.useKey.setPressed(false);
             restorePreviousSlot();
             cooldown = 8;
-            restorePreviousSlot();
         }
         if (cooldown > 0) {
             cooldown--;
@@ -87,6 +86,7 @@ public class AutoBuff extends Module {
             mc.player.swingHand(Hand.MAIN_HAND);
             mc.player.setPitch(prevPitch);
             cooldown = 8;
+            restorePreviousSlot();
         } else if (stack.getItem() instanceof PotionItem) {
             mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
             mc.options.useKey.setPressed(true);
