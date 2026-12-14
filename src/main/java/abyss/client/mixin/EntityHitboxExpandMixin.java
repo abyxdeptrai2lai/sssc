@@ -1,17 +1,12 @@
 package abyss.client.mixin;
 
-import abyss.client.module.pack.HitboxExpand;
 import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+/**
+ * Intentionally inactive: hitbox expansion was reverted to preserve the original
+ * HitboxExpand module. This class remains only to keep stale source references harmless.
+ */
 @Mixin(Entity.class)
 public abstract class EntityHitboxExpandMixin {
-    @Inject(method = "getTargetingMargin", at = @At("RETURN"), cancellable = true, require = 0)
-    private void abyss$expandTargetingMargin(CallbackInfoReturnable<Float> cir) {
-        float extra = HitboxExpand.getExpansionFor((Entity)(Object)this);
-        if (extra > 0.0f) cir.setReturnValue(cir.getReturnValueF() + extra);
-    }
 }
