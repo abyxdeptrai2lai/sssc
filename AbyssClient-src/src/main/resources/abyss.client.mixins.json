@@ -17,6 +17,8 @@
     "ClientTickMixin",
     "ClientPlayerEntityMixin",
     "BlockRenderManagerMixin",
+    "FastBreakBlockStateMixin",
+    "FastBreakInteractionMixin",
     "MinecraftClientMixin",
     "CameraMixin",
     "InGameOverlayRendererMixin",
