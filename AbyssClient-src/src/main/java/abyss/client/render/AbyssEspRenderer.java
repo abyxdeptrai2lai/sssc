@@ -111,7 +111,11 @@ public class AbyssEspRenderer {
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn || chestEspOn || shulkerEspOn || spawnerEspOn;
+        // Each block-based ESP also needs depth bypass; otherwise BedESP and
+        // BlockESP disappear behind terrain while the entity ESPs remain visible.
+        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null
+            || playerEspOn || crystalEspOn || tracersOn || mobEspOn || itemEspOn
+            || chestEspOn || shulkerEspOn || spawnerEspOn || blockEspOn || bedEspOn;
         if (disableDepth) {
             RenderSystem.disableDepthTest();
         } else {
@@ -452,11 +456,19 @@ public class AbyssEspRenderer {
             return cachedSpecialBlocks;
         }
 
-        int range = 16;
-        if (blockEsp != null) range = Math.max(range, Math.min(32,
-            numberSetting(blockEsp, "SearchRange", numberSetting(blockEsp, "BlockScan", 32))));
-        if (bedEsp != null) range = Math.max(range, Math.min(32,
-            numberSetting(bedEsp, "BedRange", 32)));
+        int range = 8;
+        if (blockEsp != null) {
+            int configuredBlockRange = Math.min(
+                numberSetting(blockEsp, "SearchRange", 32),
+                numberSetting(blockEsp, "BlockScan", 32));
+            range = Math.max(range, Math.min(64, Math.max(8, configuredBlockRange)));
+        }
+        if (bedEsp != null) {
+            int configuredBedRange = Math.min(
+                numberSetting(bedEsp, "BedRange", 48),
+                numberSetting(bedEsp, "MaxBedDist", 64));
+            range = Math.max(range, Math.min(64, Math.max(8, configuredBedRange)));
+        }
         int minY = Math.max(mc.world.getBottomY(), center.getY() - 12);
         int maxY = Math.min((mc.world.getBottomY() + mc.world.getHeight() - 1), center.getY() + 12);
         java.util.ArrayList<BlockPos> found = new java.util.ArrayList<>();
