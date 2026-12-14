@@ -7,13 +7,9 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
 import java.util.List;
 
 public class AimAssist extends Module {
-    private final Setting yawSpeed = addAndReturn(Setting.number("YawSpeed", 25, 5, 100, 5));
-    private final Setting pitchSpeed = addAndReturn(Setting.number("PitchSpeed", 20, 5, 100, 5));
     private final Setting aimFov = addAndReturn(Setting.number("AimFov", 90, 15, 180, 15));
     private final Setting aimPart = addAndReturn(Setting.mode("AimPart", List.of("Chest", "Head", "Eyes", "Closest"), 0));
     private final Setting horizontalSpeed = addAndReturn(Setting.number("HorizontalAimSpeed", 6, 1, 25, 1));
