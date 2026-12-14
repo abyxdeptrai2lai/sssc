@@ -70,20 +70,27 @@ public class AutoEXP extends Module {
     }
 
     private boolean hasDamagedMendingGear() {
-        if (mc == null || mc.player == null) return false;
+        if (mc == null || mc.player == null || mc.world == null) return false;
         int threshold = Math.min(repairBelow.getValue(), minDurabilityPct.getValue());
-        var mending = mc.world.getRegistryManager().get(RegistryKeys.ENCHANTMENT).getEntry(Enchantments.MENDING).orElse(null);
+        var mending = mc.world.getRegistryManager().get(RegistryKeys.ENCHANTMENT)
+            .getEntry(Enchantments.MENDING).orElse(null);
         if (mending == null) return false;
 
-        for (int i = 0; i < mc.player.getInventory().size(); i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
-            if (stack.isEmpty() || !stack.isDamageable() || !stack.isDamaged()) continue;
-            if (EnchantmentHelper.getLevel(mending, stack) <= 0) continue;
-
-            int remaining = (stack.getMaxDamage() - stack.getDamage()) * 100 / stack.getMaxDamage();
-            if (!stopWhenFull.isEnabled() || remaining < threshold) return true;
+        if (isRepairableMendingItem(mc.player.getMainHandStack(), mending, threshold)) return true;
+        if (isRepairableMendingItem(mc.player.getOffHandStack(), mending, threshold)) return true;
+        for (ItemStack armor : mc.player.getArmorItems()) {
+            if (isRepairableMendingItem(armor, mending, threshold)) return true;
         }
         return false;
+    }
+
+    private boolean isRepairableMendingItem(ItemStack stack,
+            net.minecraft.registry.entry.RegistryEntry<net.minecraft.enchantment.Enchantment> mending,
+            int threshold) {
+        if (stack == null || stack.isEmpty() || !stack.isDamageable() || !stack.isDamaged()) return false;
+        if (EnchantmentHelper.getLevel(mending, stack) <= 0) return false;
+        int remaining = (stack.getMaxDamage() - stack.getDamage()) * 100 / stack.getMaxDamage();
+        return !stopWhenFull.isEnabled() || remaining < threshold;
     }
 
     private int findBottleSlot() {
