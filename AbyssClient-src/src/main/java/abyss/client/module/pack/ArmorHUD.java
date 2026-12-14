@@ -5,15 +5,21 @@ import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 
 public class ArmorHUD extends Module {
+    private static ArmorHUD instance;
     private final Setting s0 = addAndReturn(Setting.bool("ShowDurability", true));
     private final Setting s1 = addAndReturn(Setting.mode("Orientation", java.util.List.of("Horizontal", "Vertical"), 0));
 
     public ArmorHUD() {
         super("ArmorHUD", "ArmorHUD (ESP)", Category.ESP);
+        instance = this;
         addSetting(Setting.bool("ShowDurabilityPct", true));
         addSetting(Setting.bool("HorizontalLayout", true));
         addSetting(Setting.bool("WarnLowDurability", true));
         setVietnamese("Bảng giáp", "Tùy chỉnh chi tiết cho Bảng giáp (ArmorHUD)");
+    }
+
+    public static boolean isActive() {
+        return instance != null && instance.isEnabled();
     }
 
     private Setting addAndReturn(Setting s) {
