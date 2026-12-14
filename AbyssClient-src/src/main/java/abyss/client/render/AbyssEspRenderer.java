@@ -178,7 +178,7 @@ public class AbyssEspRenderer {
                     BlockPos pos = baseBlocks.get(i);
                     addBoxLines(baseLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                         pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.80f, 0.10f, 1.0f);
-                    if (baseFinder.tracerLines) {
+                    if (baseFinder.shouldRenderTracers()) {
                         addLine(baseLines, mat,
                             (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                             pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
