@@ -16,7 +16,7 @@ public class XrayWorldRenderMixin {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc != null && mc.player != null && mc.world != null) {
             float delta = tickCounter != null ? tickCounter.getTickDelta(false) : 1.0f;
-            AbyssEspRenderer.renderAll(mc, delta);
+            AbyssEspRenderer.renderAll(mc, delta, matrix4f);
         }
     }
 }
