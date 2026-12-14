@@ -190,7 +190,7 @@ public final class AbyssModuleRuntime {
                 ItemStack candidate = mc.player.getInventory().getStack(slot);
                 if (!candidate.isEmpty() && ItemStack.areItemsAndComponentsEqual(current, candidate)) {
                     mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
-                        10 + (slot - 9), hotbar, SlotActionType.SWAP, mc.player);
+                        slot, hotbar, SlotActionType.SWAP, mc.player);
                     replenishTicks = settingNumber(m, "RefillDelayTicks", 1);
                     return;
                 }
@@ -278,11 +278,11 @@ public final class AbyssModuleRuntime {
         }
         if (gapSlot < 0) return;
         if (gapSlot < 9) {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 9, gapSlot, SlotActionType.SWAP, mc.player);
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45, gapSlot, SlotActionType.SWAP, mc.player);
         } else {
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 10 + (gapSlot - 9),
                 mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 9,
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45,
                 mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
         }
     }
