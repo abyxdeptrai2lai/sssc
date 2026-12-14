@@ -15,6 +15,7 @@ public class ClientTickMixin {
     private void abyss$onClientTick(CallbackInfo ci) {
         MinecraftClient mc = (MinecraftClient) (Object) this;
         if (mc.player == null || mc.world == null) {
+            try { AbyssModuleRuntime.tickDisconnected(mc); } catch (Throwable ignored) {}
             return;
         }
 

@@ -5,13 +5,12 @@ import abyss.client.module.ModuleManager;
 import abyss.client.ui.Setting;
 import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.client.gui.screen.DisconnectedScreen;
+import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
+import net.minecraft.client.network.ServerAddress;
+import net.minecraft.client.network.ServerInfo;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.PickaxeItem;
-import net.minecraft.item.ShovelItem;
-import net.minecraft.item.HoeItem;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -29,10 +28,44 @@ public final class AbyssModuleRuntime {
     private static Vec3d lastKnownPosition;
     private static Vec3d deathWaypoint;
     private static boolean recordedDeath;
+    private static Object reconnectScreen;
+    private static long reconnectAt;
 
     private AbyssModuleRuntime() {}
 
     public static Vec3d getDeathWaypoint() { return deathWaypoint; }
+
+    public static void tickDisconnected(MinecraftClient mc) {
+        if (mc == null || !(mc.currentScreen instanceof DisconnectedScreen)) {
+            reconnectScreen = null;
+            reconnectAt = 0L;
+            return;
+        }
+        Module autoReconnect = find(ModuleManager.getInstance(), "AutoReconnect");
+        if (autoReconnect == null || !autoReconnect.isEnabled()
+                || !settingBool(autoReconnect, "AutoJoin", true)) return;
+        ServerInfo server = mc.getCurrentServerEntry();
+        if (server == null || server.address == null || server.address.isBlank()) return;
+        if (reconnectScreen != mc.currentScreen) {
+            reconnectScreen = mc.currentScreen;
+            int delay = settingNumber(autoReconnect, "ReconnectDelaySec",
+                settingNumber(autoReconnect, "RetrySec", 5));
+            reconnectAt = System.currentTimeMillis() + Math.max(1, delay) * 1000L;
+            return;
+        }
+        if (System.currentTimeMillis() < reconnectAt) return;
+        reconnectScreen = null;
+        ConnectScreen.connect(mc.currentScreen, mc, ServerAddress.parse(server.address), server, false, null);
+    }
+
+    private static Module find(ModuleManager manager, String name) {
+        if (manager == null) return null;
+        for (Module module : manager.getModules()) {
+            if (module != null && name.equalsIgnoreCase(module.getName())) return module;
+        }
+        return null;
+    }
+
 
     public static void tick() {
         MinecraftClient mc = MinecraftClient.getInstance();
