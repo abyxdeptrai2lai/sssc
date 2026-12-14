@@ -57,6 +57,13 @@ public class Speed extends Module {
             multiplier = Math.max(multiplier, 1.0 + speedBoostSetting.getDoubleValue() * 0.025);
         }
         Vec3d vel = mc.player.getVelocity();
-        mc.player.setVelocity(vel.x * multiplier, vel.y, vel.z * multiplier);
+        double horizontalSpeed = Math.hypot(vel.x, vel.z);
+        double cap = Math.max(0.12, Math.min(0.55,
+            0.13 * speedBoostSetting.getDoubleValue() * multiplier));
+        if (horizontalSpeed > 1.0E-4) {
+            double nextSpeed = Math.min(cap, horizontalSpeed * multiplier);
+            double scale = nextSpeed / horizontalSpeed;
+            mc.player.setVelocity(vel.x * scale, vel.y, vel.z * scale);
+        }
     }
 }

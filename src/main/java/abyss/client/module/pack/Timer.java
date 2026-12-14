@@ -7,6 +7,7 @@ import abyss.client.ui.Setting;
 import net.minecraft.client.MinecraftClient;
 
 public class Timer extends Module {
+    private static float smoothedMultiplier = 1.0f;
     private final Setting tickMultiplier = addAndReturn(Setting.number("TickMultiplier", 100, 50, 200, 10));
     private final Setting safeCap = addAndReturn(Setting.bool("SafeCap", true));
     private final Setting tickMode = addAndReturn(Setting.mode("TickMode", java.util.List.of("Multiply", "Pulse"), 0));
@@ -52,7 +53,17 @@ public class Timer extends Module {
         if (timer.limitHighTimer.isEnabled() || timer.safeCap.isEnabled()) {
             percent = Math.max(50, Math.min(200, percent));
         }
-        return Math.max(0.2f, Math.min(3.0f, percent / 100.0f));
+        float target = Math.max(0.2f, Math.min(3.0f, percent / 100.0f));
+        if ("Pulse".equalsIgnoreCase(timer.tickMode.getMode()) && client != null && client.player != null) {
+            int pulseTicks = Math.max(1, timer.timerPulseTicks.getValue());
+            if (client.player.age % pulseTicks != 0) target = 1.0f;
+        }
+        if (timer.smoothSync.isEnabled()) {
+            smoothedMultiplier += (target - smoothedMultiplier) * 0.20f;
+            return smoothedMultiplier;
+        }
+        smoothedMultiplier = target;
+        return target;
     }
 
     @Override
