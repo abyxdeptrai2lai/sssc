@@ -132,6 +132,7 @@ public final class AbyssModuleRuntime {
                     case "CriticalHits" -> criticalHits(mc, module);
                     case "TriggerBot" -> triggerBot(mc, module);
                     case "Burrow" -> burrow(mc, module);
+                    case "AutoTrap" -> autoTrap(mc, module);
                     case "AutoLog" -> autoLog(mc, module);
                     case "AutoRespawn" -> autoRespawn(mc, module);
                     case "AutoReplenish" -> autoReplenish(mc, module);
@@ -347,13 +348,20 @@ public final class AbyssModuleRuntime {
     }
 
     private static boolean placeBlockAt(MinecraftClient mc, BlockPos target, boolean obsidianOnly, boolean swing) {
+        return placeBlockAt(mc, target, obsidianOnly, swing, null);
+    }
+
+    private static boolean placeBlockAt(MinecraftClient mc, BlockPos target, boolean obsidianOnly, boolean swing,
+                                        net.minecraft.item.Item preferredItem) {
         if (mc.interactionManager == null || !mc.world.getBlockState(target).isReplaceable()) return false;
         if (mc.player.squaredDistanceTo(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5) > 36.0) return false;
         int slot = -1;
         for (int i = 0; i < 9; i++) {
             ItemStack stack = mc.player.getInventory().getStack(i);
             if (stack.getItem() instanceof net.minecraft.item.BlockItem
-                    && (!obsidianOnly || stack.isOf(Items.OBSIDIAN) || stack.isOf(Items.ENDER_CHEST))) {
+                    && (preferredItem == null
+                        ? (!obsidianOnly || stack.isOf(Items.OBSIDIAN) || stack.isOf(Items.ENDER_CHEST))
+                        : stack.isOf(preferredItem))) {
                 slot = i;
                 break;
             }
@@ -870,6 +878,52 @@ public final class AbyssModuleRuntime {
         mc.player.swingHand(Hand.MAIN_HAND);
     }
 
+    private static void autoTrap(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null) return;
+        double range = Math.min(settingNumber(m, "TrapRange", 4),
+            settingNumber(m, "TargetRange", 5));
+        PlayerEntity target = getCombatTarget(mc, range, true);
+        if (target == null) return;
+        BlockPos base = target.getBlockPos();
+        int maximum = Math.max(1, Math.min(8, settingNumber(m, "BlocksPerTick", 3)));
+        boolean obsidianOnly = settingBool(m, "OnlyObsidian", true);
+        String shape = settingMode(m, "TrapShape", "FullCage");
+        boolean rotate = settingBool(m, "RotatePlace", false);
+        int placed = 0;
+
+        if (rotate) {
+            Vec3d aim = new Vec3d(target.getX(), target.getEyeY(), target.getZ())
+                .subtract(mc.player.getEyePos());
+            float yaw = (float)Math.toDegrees(Math.atan2(aim.z, aim.x)) - 90.0f;
+            float pitch = (float)-Math.toDegrees(Math.atan2(aim.y, Math.hypot(aim.x, aim.z)));
+            mc.player.setYaw(yaw);
+            mc.player.setPitch(pitch);
+        }
+
+        for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            if (placed >= maximum) break;
+            if (placeBlockAt(mc, base.offset(direction), obsidianOnly, true)) placed++;
+        }
+
+        if ("FullCage".equalsIgnoreCase(shape) && placed < maximum) {
+            for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                if (placed >= maximum) break;
+                if (placeBlockAt(mc, base.up().offset(direction), obsidianOnly, true)) placed++;
+            }
+            if (settingBool(m, "TopBlock", true) && placed < maximum
+                    && placeBlockAt(mc, base.up(2), obsidianOnly, true)) placed++;
+        } else if ("HeadCover".equalsIgnoreCase(shape) && settingBool(m, "TopBlock", true)
+                && placed < maximum) {
+            if (placeBlockAt(mc, base.up(2), obsidianOnly, true)) placed++;
+        } else if ("FeetLock".equalsIgnoreCase(shape) && placed < maximum) {
+            if (placeBlockAt(mc, base.down(), obsidianOnly, true)) placed++;
+        }
+
+        if (placed > 0) {
+            surroundDelay = Math.max(0, settingNumber(m, "DelayTicks", 0));
+        }
+    }
+
     private static void burrow(MinecraftClient mc, Module m) {
         if (mc.interactionManager == null || mc.currentScreen != null || !mc.player.isOnGround()) return;
         BlockPos pos = mc.player.getBlockPos();
@@ -884,9 +938,12 @@ public final class AbyssModuleRuntime {
             }
         }
         String choice = settingMode(m, "BlockChoice", "Obsidian");
-        boolean obsidianOnly = choice.equalsIgnoreCase("Obsidian")
-            || settingBool(m, "UseObsidian", true);
-        if (placeBlockAt(mc, pos, obsidianOnly, true)) {
+        net.minecraft.item.Item preferred = switch (choice) {
+            case "EnderChest" -> Items.ENDER_CHEST;
+            case "Anvil" -> Items.ANVIL;
+            default -> Items.OBSIDIAN;
+        };
+        if (placeBlockAt(mc, pos, false, true, preferred)) {
             mc.player.setVelocity(mc.player.getVelocity().x, settingNumber(m, "RubberbandOffset", 3) * 0.1, mc.player.getVelocity().z);
         }
     }
