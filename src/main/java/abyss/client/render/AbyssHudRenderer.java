@@ -33,6 +33,11 @@ public final class AbyssHudRenderer {
 
         if (armor != null && armor.isEnabled()) renderArmor(context, mc, armor);
         if (array != null && array.isEnabled()) renderArrayList(context, mc, manager, array);
+        Module tps = find(manager, "TPSMeter");
+        if (tps != null && tps.isEnabled() && settingBool(tps, "ShowInHud", true)) {
+            String tpsLine = abyss.client.module.pack.TPSMeter.getHudLine(mc);
+            if (!tpsLine.isEmpty()) context.drawText(mc.textRenderer, tpsLine, 6, 52, 0xFFAAFFAA, true);
+        }
         if (targetHud != null && targetHud.isEnabled()) renderTarget(context, mc, targetHud);
         if (waypoints != null && waypoints.isEnabled() && settingBool(waypoints, "ShowCoords", true)) {
             String coords = String.format(java.util.Locale.ROOT, "XYZ %.1f / %.1f / %.1f",
