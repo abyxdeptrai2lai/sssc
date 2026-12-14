@@ -5,6 +5,7 @@ import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 import net.minecraft.block.BlockState;
 import net.minecraft.item.BlockItem;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -13,6 +14,23 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 public class AirPlace extends Module {
+    private static AirPlace instance;
+
+    public static BlockPos getPreviewPos(MinecraftClient client) {
+        AirPlace module = instance;
+        if (module == null || !module.isEnabled() || !module.showBlockPreviewSetting.isEnabled()
+                || client == null || client.player == null || client.world == null
+                || client.currentScreen != null
+                || !(client.player.getMainHandStack().getItem() instanceof BlockItem)) return null;
+        double distance = Math.max(2.0, Math.min(6.0, module.airPlaceRangeSetting.getDoubleValue()));
+        Vec3d eye = client.player.getEyePos();
+        Vec3d look = client.player.getRotationVec(1.0f);
+        BlockPos target = BlockPos.ofFloored(eye.add(look.multiply(distance)));
+        if (!client.world.getBlockState(target).isReplaceable()) return null;
+        if (client.player.getBoundingBox().intersects(target.getX(), target.getY(), target.getZ(),
+                target.getX() + 1.0, target.getY() + 1.0, target.getZ() + 1.0)) return null;
+        return target;
+    }
     private final Setting airPlaceRangeSetting = addAndReturn(Setting.number("AirPlaceRange", 5, 2, 7, 1));
     private final Setting showBlockPreviewSetting = addAndReturn(Setting.bool("ShowBlockPreview", true));
     private final Setting swingHandSetting = addAndReturn(Setting.bool("SwingHand", true));
@@ -21,6 +39,7 @@ public class AirPlace extends Module {
 
     public AirPlace() {
         super("AirPlace", "Places blocks mid-air without needing a neighboring block", Category.SURVIVAL);
+        instance = this;
         setVietnamese("Đặt block giữa không", "Đặt block lơ lửng giữa không trung không cần block tựa");
     }
 

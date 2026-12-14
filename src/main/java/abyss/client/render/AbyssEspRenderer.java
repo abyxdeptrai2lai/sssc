@@ -4,6 +4,7 @@ import abyss.client.module.Module;
 import abyss.client.util.FriendManager;
 import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.BaseFinder;
+import abyss.client.module.pack.AirPlace;
 import abyss.client.module.pack.AntiBot;
 import abyss.client.module.pack.BedESP;
 import abyss.client.module.pack.HoleESP;
@@ -82,6 +83,7 @@ public class AbyssEspRenderer {
         BlockESP blockEspModule = null;
         Nametags nametagsModule = null;
         Waypoints waypointsModule = null;
+        AirPlace airPlaceModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
@@ -101,6 +103,7 @@ public class AbyssEspRenderer {
             else if (m instanceof BlockESP blockEsp) blockEspModule = blockEsp;
             else if (m instanceof Nametags tags) nametagsModule = tags;
             else if (m instanceof Waypoints waypoints) waypointsModule = waypoints;
+            else if (m instanceof AirPlace airPlace) airPlaceModule = airPlace;
         }
 
         boolean bedEspOn = bedEspModule != null;
@@ -117,7 +120,8 @@ public class AbyssEspRenderer {
         boolean blockEspOn = blockEspModule != null;
         boolean nametagsOn = nametagsModule != null;
         boolean waypointsOn = waypointsModule != null;
-        if (xray == null && baseFinder == null && !bedEspOn && !holeEspOn && !healthTagsOn && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !nametagsOn && !waypointsOn) return;
+        boolean airPlaceOn = airPlaceModule != null;
+        if (xray == null && baseFinder == null && !bedEspOn && !holeEspOn && !healthTagsOn && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !nametagsOn && !waypointsOn && !airPlaceOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -145,6 +149,22 @@ public class AbyssEspRenderer {
         // Start beyond the near plane along the camera's actual forward vector.
         // This keeps tracer origins aligned with the screen crosshair.
         Vec3d rayOrigin = camPos.add(viewDirection.multiply(0.75));
+
+        if (airPlaceOn) {
+            BlockPos previewPos = AirPlace.getPreviewPos(mc);
+            if (previewPos != null) {
+                BufferBuilder previewFill = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+                addBoxQuads(previewFill, mat, previewPos.getX(), previewPos.getY(), previewPos.getZ(),
+                    previewPos.getX() + 1f, previewPos.getY() + 1f, previewPos.getZ() + 1f,
+                    0.20f, 0.85f, 1.0f, 0.18f);
+                try { BufferRenderer.drawWithGlobalProgram(previewFill.end()); } catch (Exception ignored) {}
+                BufferBuilder previewLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+                addBoxLines(previewLines, mat, previewPos.getX(), previewPos.getY(), previewPos.getZ(),
+                    previewPos.getX() + 1f, previewPos.getY() + 1f, previewPos.getZ() + 1f,
+                    0.20f, 0.85f, 1.0f, 0.95f);
+                try { BufferRenderer.drawWithGlobalProgram(previewLines.end()); } catch (Exception ignored) {}
+            }
+        }
 
         if (xray != null) {
             List<BlockPos> ores = xray.getFoundOres();
