@@ -36,7 +36,15 @@ public final class ClientConfig {
         try (InputStream in = Files.newInputStream(FILE)) {
             Properties p = new Properties();
             p.load(in);
+            // Migrate older configs once: a stale saved Reach=true must not
+            // silently enable Reach on first launch after this update.
+            int configVersion = parseInt(p.getProperty("config.version"), 0);
+            if (configVersion < 2) {
+                p.setProperty("module.Reach.enabled", "false");
+                p.setProperty("config.version", "2");
+            }
             apply(p);
+            if (configVersion < 2) save();
         } catch (IOException ignored) {}
     }
 
@@ -93,6 +101,7 @@ public final class ClientConfig {
     public static void save() {
         if (!loaded) return;
         Properties p = new Properties();
+        p.setProperty("config.version", "2");
         for (Module m : ModuleManager.getInstance().getModules()) {
             String prefix = "module." + m.getName() + ".";
             p.setProperty(prefix + "key", Integer.toString(m.getKey()));
