@@ -13,7 +13,6 @@ public class BoatFly extends Module {
     private final Setting verticalSpeed = addAndReturn(Setting.number("BoatVertSpeed", 2, 1, 10, 1));
     private final Setting glideFallSpeed = addAndReturn(Setting.number("GlideFallSpeed", 1, 0, 5, 1));
     private final Setting cancelGravity = addAndReturn(Setting.bool("CancelGravity", true));
-    private final Setting antiKick = addAndReturn(Setting.bool("AntiKickPacket", true));
 
     public BoatFly() {
         super("BoatFly", "BoatFly (SURVIVAL)", Category.SURVIVAL);
