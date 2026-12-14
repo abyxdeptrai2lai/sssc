@@ -61,8 +61,8 @@ public class Freecam extends Module {
         double radYaw = Math.toRadians(mc.player.getYaw());
         double lookX = -Math.sin(radYaw);
         double lookZ = Math.cos(radYaw);
-        double rightX = Math.cos(radYaw);
-        double rightZ = Math.sin(radYaw);
+        double rightX = -Math.cos(radYaw);
+        double rightZ = -Math.sin(radYaw);
         double length = Math.hypot(forward, strafe);
         if (length > 1.0) {
             forward /= length;
