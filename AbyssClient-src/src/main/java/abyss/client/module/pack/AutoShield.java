@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.TntEntity;
+import net.minecraft.item.Items;
 
 public class AutoShield extends Module {
     private final Setting healthTrigger = addAndReturn(Setting.number("HealthTrigger", 12, 2, 20, 1));
@@ -29,8 +30,8 @@ public class AutoShield extends Module {
     public void onTick() {
         if (mc == null || mc.player == null || mc.world == null || mc.options == null) return;
 
-        boolean hasShield = mc.player.getOffHandStack().isOf(net.minecraft.item.Items.SHIELD)
-            || mc.player.getMainHandStack().isOf(net.minecraft.item.Items.SHIELD);
+        boolean hasShield = mc.player.getOffHandStack().isOf(Items.SHIELD)
+            || mc.player.getMainHandStack().isOf(Items.SHIELD);
         if (!hasShield) {
             mc.options.useKey.setPressed(false);
             return;
@@ -45,6 +46,7 @@ public class AutoShield extends Module {
         for (Entity entity : mc.world.getOtherEntities(mc.player,
                 mc.player.getBoundingBox().expand(range))) {
             if (!entity.isAlive() || mc.player.squaredDistanceTo(entity) > range * range) continue;
+
             if (blockArrows.isEnabled() && entity instanceof PersistentProjectileEntity projectile
                     && projectile.getOwner() != mc.player) {
                 arrowThreat = true;
@@ -52,8 +54,6 @@ public class AutoShield extends Module {
             if (blockMelee.isEnabled() && entity instanceof HostileEntity) {
                 meleeThreat = true;
             }
-        }
-
             if (blockExplosions.isEnabled() && entity instanceof TntEntity tnt && tnt.getFuse() <= 10) {
                 explosionThreat = true;
             }
