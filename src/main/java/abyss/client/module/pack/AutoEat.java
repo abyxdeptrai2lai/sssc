@@ -5,7 +5,7 @@ import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.screen.InventoryScreen;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.util.Hand;
 
 public class AutoEat extends Module {
