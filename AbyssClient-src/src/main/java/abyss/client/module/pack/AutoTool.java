@@ -10,16 +10,12 @@ import net.minecraft.util.hit.HitResult;
 
 public class AutoTool extends Module {
     private final Setting switchBack = addAndReturn(Setting.bool("SwitchBack", true));
-    private final Setting preferSilk = addAndReturn(Setting.bool("PreferSilk", false));
-    private final Setting preferSilkTouch = addAndReturn(Setting.bool("PreferSilkTouch", false));
-    private final Setting preferFortune = addAndReturn(Setting.bool("PreferFortune", true));
     private final Setting antiBreakSave = addAndReturn(Setting.bool("AntiBreakSave", true));
     private final Setting saveDurability = addAndReturn(Setting.number("SaveDurability", 10, 1, 50, 2));
     private final Setting switchBackAfterBreak = addAndReturn(Setting.bool("SwitchBackAfterBreak", true));
 
     private int originalSlot = -1;
     private int autoSlot = -1;
-    private net.minecraft.util.math.BlockPos targetBlock = null;
 
     public AutoTool() {
         super("AutoTool", "Selects the best available hotbar tool while mining", Category.SURVIVAL);
@@ -42,7 +38,6 @@ public class AutoTool extends Module {
 
         if (!mining) {
             restoreSlot();
-            targetBlock = null;
             return;
         }
 
@@ -56,7 +51,6 @@ public class AutoTool extends Module {
         if (originalSlot < 0) originalSlot = mc.player.getInventory().selectedSlot;
         mc.player.getInventory().selectedSlot = bestSlot;
         autoSlot = bestSlot;
-        targetBlock = hit.getBlockPos();
     }
 
     private int findBestTool(BlockState state) {
@@ -79,7 +73,7 @@ public class AutoTool extends Module {
 
     private void restoreSlot() {
         if (originalSlot < 0 || mc == null || mc.player == null) return;
-        boolean shouldRestore = switchBack.isEnabled() || switchBackAfterBreak.isEnabled();
+        boolean shouldRestore = switchBack.isEnabled() && switchBackAfterBreak.isEnabled();
         if (shouldRestore && mc.player.getInventory().selectedSlot == autoSlot) {
             mc.player.getInventory().selectedSlot = originalSlot;
         }
@@ -90,6 +84,5 @@ public class AutoTool extends Module {
     @Override
     protected void onDisable() {
         restoreSlot();
-        targetBlock = null;
     }
 }
