@@ -7,7 +7,7 @@ import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 
@@ -72,7 +72,7 @@ public class AutoEXP extends Module {
     private boolean hasDamagedMendingGear() {
         if (mc == null || mc.player == null) return false;
         int threshold = Math.min(repairBelow.getValue(), minDurabilityPct.getValue());
-        var mending = Registries.ENCHANTMENT.getEntry(Enchantments.MENDING).orElse(null);
+        var mending = mc.world.getRegistryManager().get(RegistryKeys.ENCHANTMENT).getEntry(Enchantments.MENDING).orElse(null);
         if (mending == null) return false;
 
         for (int i = 0; i < mc.player.getInventory().size(); i++) {
