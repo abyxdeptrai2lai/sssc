@@ -5,6 +5,7 @@ import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.AntiBot;
 import abyss.client.util.CombatUtils;
 import abyss.client.util.RotationUtils;
+import abyss.client.util.FriendManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -48,6 +49,8 @@ public final class AbyssModuleRuntime {
     private static Vec3d lastKnownPosition;
     private static Vec3d deathWaypoint;
     private static boolean recordedDeath;
+    private static int respawnWaitTicks;
+    private static boolean respawnNotified;
     private static Object reconnectScreen;
     private static long reconnectAt;
     private static long nextGhostHandAt;
@@ -446,18 +449,50 @@ public final class AbyssModuleRuntime {
 
     private static void autoLog(MinecraftClient mc, Module m) {
         if (mc.getNetworkHandler() == null) return;
-        int healthThreshold = settingNumber(m, "DisconnectHealth", settingNumber(m, "LogHealth", 6));
-        boolean noTotems = settingBool(m, "LogOnNoTotems", true) && !hasTotem(mc);
+        int healthThreshold = settingNumber(m, "DisconnectHealth",
+            settingNumber(m, "LogHealth", 6));
+        boolean noTotems = (settingBool(m, "LogOnNoTotems", true)
+            || settingBool(m, "OnLowTotem", false)) && !hasTotem(mc);
         boolean lowHealth = mc.player.getHealth() <= healthThreshold;
-        if (!lowHealth && !noTotems) return;
-        mc.getNetworkHandler().getConnection().disconnect(Text.literal(
-            lowHealth ? "Abyss AutoLog: low health" : "Abyss AutoLog: no totem"));
+        boolean enemyNear = false;
+        if (settingBool(m, "LogOnEnemyNear", false)) {
+            double radius = Math.max(4, settingNumber(m, "EnemyRadius", 16));
+            for (PlayerEntity other : mc.world.getPlayers()) {
+                if (other == mc.player || !other.isAlive() || other.isSpectator()
+                        || AntiBot.isBot(mc, other) || FriendManager.isFriend(other)) continue;
+                if (mc.player.getScoreboardTeam() != null
+                        && mc.player.getScoreboardTeam() == other.getScoreboardTeam()) continue;
+                if (mc.player.squaredDistanceTo(other) <= radius * radius) {
+                    enemyNear = true;
+                    break;
+                }
+            }
+        }
+        if (!lowHealth && !noTotems && !enemyNear) return;
+        String reason = lowHealth ? "low health" : noTotems ? "no totem" : "enemy nearby";
+        mc.getNetworkHandler().getConnection().disconnect(Text.literal("Abyss AutoLog: " + reason));
         if (settingBool(m, "AutoDisableAfterLog", true)) m.setEnabled(false);
     }
 
     private static void autoRespawn(MinecraftClient mc, Module m) {
-        if (!mc.player.isDead()) return;
+        if (!mc.player.isDead()) {
+            respawnWaitTicks = 0;
+            respawnNotified = false;
+            return;
+        }
+        if (!respawnNotified && settingBool(m, "LogDeathCoords", true)
+                && mc.inGameHud != null && lastKnownPosition != null) {
+            String location = String.format(Locale.ROOT, "Death location: %.1f %.1f %.1f",
+                lastKnownPosition.x, lastKnownPosition.y, lastKnownPosition.z);
+            mc.inGameHud.getChatHud().addMessage(Text.literal(location));
+            respawnNotified = true;
+        }
+        int legacyDelay = settingNumber(m, "RespawnDelay", 2);
+        int configuredDelay = settingNumber(m, "RespawnDelayTicks", 5);
+        int delay = Math.max(0, legacyDelay != 2 ? legacyDelay : configuredDelay);
+        if (respawnWaitTicks++ < delay) return;
         mc.player.requestRespawn();
+        respawnWaitTicks = 0;
     }
 
     private static void autoReplenish(MinecraftClient mc, Module m) {
@@ -466,7 +501,9 @@ public final class AbyssModuleRuntime {
             replenishTicks--;
             return;
         }
-        int threshold = settingNumber(m, "RefillThreshold", settingNumber(m, "RefillAt", 8));
+        int legacyThreshold = settingNumber(m, "RefillAt", 8);
+        int configuredThreshold = settingNumber(m, "RefillThreshold", 16);
+        int threshold = legacyThreshold != 8 ? legacyThreshold : configuredThreshold;
         int startHotbar = settingBool(m, "HotbarOnly", false) ? mc.player.getInventory().selectedSlot : 0;
         int endHotbar = settingBool(m, "HotbarOnly", false) ? startHotbar + 1 : 9;
         for (int hotbar = startHotbar; hotbar < endHotbar; hotbar++) {
@@ -551,22 +588,28 @@ public final class AbyssModuleRuntime {
 
     private static void offhandGap(MinecraftClient mc, Module m) {
         if (mc.interactionManager == null || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+        if (settingBool(m, "RequireSwordInHand", true)
+                && !(mc.player.getMainHandStack().getItem() instanceof SwordItem)) return;
         if (mc.player.getOffHandStack().isOf(Items.GOLDEN_APPLE)
                 || mc.player.getOffHandStack().isOf(Items.ENCHANTED_GOLDEN_APPLE)) return;
         if (mc.player.getHealth() > settingNumber(m, "MinHealthToGap", settingNumber(m, "GapHealth", 14))) return;
         if (settingBool(m, "KeepTotem", true) && mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return;
         if (settingBool(m, "StopAtFullAbsorption", true) && mc.player.getAbsorptionAmount() >= 8.0f) return;
         int gapSlot = -1;
-        for (int i = 0; i < 36; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
-            if (stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) { gapSlot = i; break; }
-            if (gapSlot < 0 && stack.isOf(Items.GOLDEN_APPLE)) gapSlot = i;
+        boolean preferEnchanted = settingBool(m, "PreferEnchantedGap", true);
+        for (int pass = 0; pass < 2 && gapSlot < 0; pass++) {
+            boolean seekEnchanted = pass == 0 ? preferEnchanted : !preferEnchanted;
+            for (int i = 0; i < 36; i++) {
+                ItemStack stack = mc.player.getInventory().getStack(i);
+                if (seekEnchanted && stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) { gapSlot = i; break; }
+                if (!seekEnchanted && stack.isOf(Items.GOLDEN_APPLE)) { gapSlot = i; break; }
+            }
         }
         if (gapSlot < 0) return;
         if (gapSlot < 9) {
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45, gapSlot, SlotActionType.SWAP, mc.player);
         } else {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 10 + (gapSlot - 9),
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, gapSlot,
                 mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 45,
                 mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
