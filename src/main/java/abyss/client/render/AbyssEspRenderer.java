@@ -308,18 +308,28 @@ public class AbyssEspRenderer {
                             (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z,
                             0.10f, 0.95f, 1.00f, 0.90f);
                     }
+                    if (boolSetting(playerEspModule, "ShowNametagLine", true)) {
+                        Vec3d lineStart = new Vec3d(e.getX(), e.getY() + e.getHeight(), e.getZ());
+                        Vec3d lineEnd = new Vec3d(e.getX(), e.getY() + e.getHeight() + 0.35, e.getZ());
+                        addLine(lines, mat, (float)lineStart.x, (float)lineStart.y, (float)lineStart.z,
+                            (float)lineEnd.x, (float)lineEnd.y, (float)lineEnd.z,
+                            red, green, blue, 0.9f);
+                    }
                 }
 
                 if (nametagsOn && e instanceof PlayerEntity tagged
                         && mc.player.squaredDistanceTo(e) <= Math.pow(numberSetting(nametagsModule, "MaxTagDist", 64), 2)) {
                     StringBuilder label = new StringBuilder(tagged.getName().getString());
-                    if (boolSetting(nametagsModule, "Health", boolSetting(nametagsModule, "ShowHealth", true))) {
+                    if (boolSetting(nametagsModule, "Health", boolSetting(nametagsModule, "ShowHealth", true))
+                            && boolSetting(nametagsModule, "ShowHPNumber", true)) {
                         label.append("  ").append(String.format(Locale.ROOT, "%.1f❤", tagged.getHealth()));
                     }
-                    if (boolSetting(nametagsModule, "Distance", boolSetting(nametagsModule, "ShowDistance", true))) {
+                    if (boolSetting(nametagsModule, "Distance", boolSetting(nametagsModule, "ShowDistance", true))
+                            && boolSetting(nametagsModule, "ShowDistMeters", true)) {
                         label.append("  ").append((int)mc.player.distanceTo(tagged)).append("m");
                     }
                     if (boolSetting(nametagsModule, "Ping", boolSetting(nametagsModule, "ShowPing", true))
+                            && boolSetting(nametagsModule, "ShowPingMs", true)
                             && mc.getNetworkHandler() != null) {
                         var entry = mc.getNetworkHandler().getPlayerListEntry(tagged.getUuid());
                         if (entry != null) label.append("  ").append(entry.getLatency()).append("ms");
@@ -330,10 +340,14 @@ public class AbyssEspRenderer {
                         if (entry != null) label.append("  ").append(entry.getGameMode().getName());
                     }
                     if (boolSetting(nametagsModule, "Items", boolSetting(nametagsModule, "ShowHeldItem", true))) {
-                        String main = tagged.getMainHandStack().isEmpty() ? "" : tagged.getMainHandStack().getName().getString();
-                        String off = tagged.getOffHandStack().isEmpty() ? "" : tagged.getOffHandStack().getName().getString();
-                        if (!main.isEmpty()) label.append("  ").append(main);
-                        if (!off.isEmpty()) label.append(" / ").append(off);
+                        if (boolSetting(nametagsModule, "ShowMainHand", true)) {
+                            String main = tagged.getMainHandStack().isEmpty() ? "" : tagged.getMainHandStack().getName().getString();
+                            if (!main.isEmpty()) label.append("  ").append(main);
+                        }
+                        if (boolSetting(nametagsModule, "ShowOffhand", true)) {
+                            String off = tagged.getOffHandStack().isEmpty() ? "" : tagged.getOffHandStack().getName().getString();
+                            if (!off.isEmpty()) label.append(" / ").append(off);
+                        }
                     }
                     float scale = Math.max(0.5f, Math.min(2.0f,
                         numberSetting(nametagsModule, "NametagScalePct",
