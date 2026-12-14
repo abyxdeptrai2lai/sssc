@@ -16,6 +16,9 @@ public class AutoShield extends Module {
     private final Setting blockArrows = addAndReturn(Setting.bool("BlockArrows", true));
     private final Setting blockMelee = addAndReturn(Setting.bool("BlockMelee", true));
 
+    private boolean holdingUse;
+    private boolean previousUsePressed;
+
     public AutoShield() {
         super("AutoShield", "Raises a held shield when a nearby threat is detected", Category.PVP);
         setVietnamese("Tự giơ khiên", "Tự dùng khiên đang cầm khi có mối đe dọa ở gần");
@@ -33,7 +36,7 @@ public class AutoShield extends Module {
         boolean hasShield = mc.player.getOffHandStack().isOf(Items.SHIELD)
             || mc.player.getMainHandStack().isOf(Items.SHIELD);
         if (!hasShield) {
-            mc.options.useKey.setPressed(false);
+            releaseUseKey();
             return;
         }
 
@@ -59,11 +62,23 @@ public class AutoShield extends Module {
             }
         }
 
-        mc.options.useKey.setPressed(arrowThreat || explosionThreat || (lowHealth && meleeThreat));
+        boolean shouldBlock = arrowThreat || explosionThreat || (lowHealth && meleeThreat);
+        if (shouldBlock && !holdingUse) {
+            previousUsePressed = mc.options.useKey.isPressed();
+            holdingUse = true;
+        }
+        if (shouldBlock) mc.options.useKey.setPressed(true);
+        else releaseUseKey();
+    }
+
+    private void releaseUseKey() {
+        if (!holdingUse) return;
+        if (mc != null && mc.options != null) mc.options.useKey.setPressed(previousUsePressed);
+        holdingUse = false;
     }
 
     @Override
     protected void onDisable() {
-        if (mc != null && mc.options != null) mc.options.useKey.setPressed(false);
+        releaseUseKey();
     }
 }
