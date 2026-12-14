@@ -43,6 +43,11 @@ public class ClientPlayNetworkHandlerMixin {
         }
     }
 
+    @Inject(method = "onWorldTimeUpdate(Lnet/minecraft/network/packet/s2c/play/WorldTimeUpdateS2CPacket;)V", at = @At("TAIL"), require = 0)
+    private void abyss$recordTps(WorldTimeUpdateS2CPacket packet, CallbackInfo ci) {
+        TPSMeter.recordWorldTimeUpdate();
+    }
+
     @Inject(method = "onKeepAlive", at = @At("HEAD"), require = 0)
     private void abyss$onKeepAlive(KeepAliveS2CPacket packet, CallbackInfo ci) {
         if (!PingSpoof.isActive()) return;
