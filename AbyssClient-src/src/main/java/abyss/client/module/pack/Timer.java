@@ -10,10 +10,8 @@ public class Timer extends Module {
     private final Setting tickMultiplier = addAndReturn(Setting.number("TickMultiplier", 100, 50, 200, 10));
     private final Setting safeCap = addAndReturn(Setting.bool("SafeCap", true));
     private final Setting tickMode = addAndReturn(Setting.mode("TickMode", java.util.List.of("Multiply", "Pulse"), 0));
-    private final Setting smoothSync = addAndReturn(Setting.bool("SmoothSync", true));
     private final Setting speedPct = addAndReturn(Setting.number("SpeedPct", 100, 10, 300, 5));
     private final Setting pauseInMenu = addAndReturn(Setting.bool("PauseInMenu", true));
-    private final Setting resetOnDisable = addAndReturn(Setting.bool("ResetOnDisable", true));
     private final Setting limitHighTimer = addAndReturn(Setting.bool("LimitHighTimer", true));
     private final Setting timerSpeedPct = addAndReturn(Setting.number("TimerSpeedPct", 100, 20, 250, 5));
     private final Setting timerPulseTicks = addAndReturn(Setting.number("TimerPulseTicks", 10, 1, 40, 1));
@@ -52,7 +50,12 @@ public class Timer extends Module {
         if (timer.limitHighTimer.isEnabled() || timer.safeCap.isEnabled()) {
             percent = Math.max(50, Math.min(200, percent));
         }
-        return Math.max(0.2f, Math.min(3.0f, percent / 100.0f));
+        float multiplier = Math.max(0.2f, Math.min(3.0f, percent / 100.0f));
+        if (timer.tickMode.getModeIndex() == 1) {
+            int pulseTicks = Math.max(1, timer.timerPulseTicks.getValue());
+            if (client == null || client.world == null || Math.floorMod(client.world.getTime(), pulseTicks) != 0L) return 1.0f;
+        }
+        return multiplier;
     }
 
     @Override
