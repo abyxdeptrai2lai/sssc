@@ -2,6 +2,7 @@ package abyss.client.mixin;
 
 import abyss.client.module.pack.ArmorHUD;
 import abyss.client.module.pack.TargetHUD;
+import abyss.client.module.pack.TPSMeter;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
@@ -22,6 +23,20 @@ public class InGameHudMixin {
         if (mc == null || mc.player == null || mc.world == null) return;
         if (ArmorHUD.isActive()) renderArmorHud(context, mc);
         if (TargetHUD.isActive()) renderTargetHud(context, mc);
+        renderTpsHud(context, mc);
+    }
+
+    private void renderTpsHud(DrawContext context, MinecraftClient mc) {
+        for (abyss.client.module.Module module : abyss.client.module.ModuleManager.getInstance().getModules()) {
+            if (!(module instanceof TPSMeter meter) || !meter.isEnabled() || !meter.showInHud()) continue;
+            String line = String.format(java.util.Locale.ROOT, "TPS %.1f", meter.getMeasuredTps());
+            if (meter.showPing()) {
+                int ping = meter.getPing();
+                line += ping >= 0 ? " | " + ping + "ms" : " | --ms";
+            }
+            context.drawTextWithShadow(mc.textRenderer, line, 8, 8, 0xFFFFFFFF);
+            break;
+        }
     }
 
     private void renderArmorHud(DrawContext context, MinecraftClient mc) {
