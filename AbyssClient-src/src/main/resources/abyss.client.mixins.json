@@ -26,6 +26,7 @@
     "InGameOverlayRendererMixin",
     "WorldRendererMixin",
     "WorldMixin",
+    "BackgroundRendererMixin",
     "GameRendererMixin",
     "InGameHudMixin",
     "ClientPlayNetworkHandlerMixin"
