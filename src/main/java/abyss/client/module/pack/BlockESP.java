@@ -123,11 +123,28 @@ public class BlockESP extends Module {
     }
 
     private boolean isTarget(Block block) {
-        if (ancientDebris.isEnabled() && block == Blocks.ANCIENT_DEBRIS) return true;
-        if (diamondOre.isEnabled() && (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE)) return true;
-        if (emeraldOre.isEnabled() && (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE)) return true;
+        if (oreFilter.isEnabled()) {
+            if (ancientDebris.isEnabled() && block == Blocks.ANCIENT_DEBRIS) return true;
+            if (diamondOre.isEnabled() && (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE)) return true;
+            if (emeraldOre.isEnabled() && (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE)) return true;
+        } else if (isAnyOre(block)) {
+            return true;
+        }
         if (spawnerBlock.isEnabled() && block == Blocks.SPAWNER) return true;
         return portalBlock.isEnabled() && (block == Blocks.NETHER_PORTAL || block == Blocks.END_PORTAL);
+    }
+
+    private boolean isAnyOre(Block block) {
+        return block == Blocks.COAL_ORE || block == Blocks.DEEPSLATE_COAL_ORE
+            || block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE
+            || block == Blocks.COPPER_ORE || block == Blocks.DEEPSLATE_COPPER_ORE
+            || block == Blocks.GOLD_ORE || block == Blocks.DEEPSLATE_GOLD_ORE
+            || block == Blocks.REDSTONE_ORE || block == Blocks.DEEPSLATE_REDSTONE_ORE
+            || block == Blocks.LAPIS_ORE || block == Blocks.DEEPSLATE_LAPIS_ORE
+            || block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE
+            || block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE
+            || block == Blocks.NETHER_GOLD_ORE || block == Blocks.NETHER_QUARTZ_ORE
+            || block == Blocks.ANCIENT_DEBRIS;
     }
 
     private void advance() {
