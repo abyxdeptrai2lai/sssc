@@ -67,8 +67,8 @@ public class Flight extends Module {
             double yawRad = Math.toRadians(mc.player.getYaw());
             double lookX = -Math.sin(yawRad);
             double lookZ = Math.cos(yawRad);
-            double rightX = Math.cos(yawRad);
-            double rightZ = Math.sin(yawRad);
+            double rightX = -Math.cos(yawRad);
+            double rightZ = -Math.sin(yawRad);
             double speed = horizontalSpeed * (mc.options.sprintKey.isPressed() ? 1.45 : 1.0);
             vx = (lookX * forward + rightX * strafe) * speed;
             vz = (lookZ * forward + rightZ * strafe) * speed;
