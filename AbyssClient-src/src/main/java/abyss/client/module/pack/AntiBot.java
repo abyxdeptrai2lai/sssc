@@ -3,28 +3,43 @@ package abyss.client.module.pack;
 import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.ui.Setting;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.entity.player.PlayerEntity;
 
 public class AntiBot extends Module {
-    private final Setting s0 = addAndReturn(Setting.bool("CheckPing", true));
-    private final Setting s1 = addAndReturn(Setting.bool("CheckInvisible", false));
+    private final Setting checkPing = addAndReturn(Setting.bool("CheckPing", true));
+    private final Setting checkInvisible = addAndReturn(Setting.bool("CheckInvisible", false));
+    private final Setting checkTabList = addAndReturn(Setting.bool("CheckTabList", true));
+    private final Setting checkEntityAge = addAndReturn(Setting.bool("CheckEntityAge", true));
+    private final Setting checkSwingHistory = addAndReturn(Setting.bool("CheckSwingHistory", false));
+    private final Setting ignoreZeroPing = addAndReturn(Setting.bool("IgnoreZeroPing", true));
+    private final Setting minAliveTicks = addAndReturn(Setting.number("MinAliveTicks", 40, 0, 200, 10));
 
     public AntiBot() {
-        super("AntiBot", "AntiBot (PVP)", Category.PVP);
-        addSetting(Setting.bool("CheckTabList", true));
-        addSetting(Setting.bool("CheckEntityAge", true));
-        addSetting(Setting.bool("CheckSwingHistory", false));
-        addSetting(Setting.bool("IgnoreZeroPing", true));
-        addSetting(Setting.number("MinAliveTicks", 40, 0, 200, 10));
-        setVietnamese("Chống bot", "Tùy chỉnh chi tiết cho Chống bot (AntiBot)");
+        super("AntiBot", "Provides bot heuristics for player-targeting modules", Category.PVP);
+        setVietnamese("Chống bot", "Lọc người chơi đáng nghi dựa trên tab, ping, trạng thái ẩn và tuổi thực thể");
     }
 
-    private Setting addAndReturn(Setting s) {
-        addSetting(s);
-        return s;
+    private Setting addAndReturn(Setting setting) {
+        addSetting(setting);
+        return setting;
+    }
+
+    public boolean isBot(PlayerEntity player) {
+        if (!isEnabled() || player == null || mc == null || mc.getNetworkHandler() == null) return false;
+
+        PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(player.getUuid());
+        if (checkTabList.isEnabled() && entry == null) return true;
+        if (checkPing.isEnabled() && entry != null && !ignoreZeroPing.isEnabled() && entry.getLatency() <= 0) return true;
+        if (checkInvisible.isEnabled() && player.isInvisible()) return true;
+        if (checkEntityAge.isEnabled() && player.age < minAliveTicks.getValue()) return true;
+
+        // Swing-history inspection is not exposed reliably by vanilla player state.
+        return false;
     }
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        // Filtering is queried by modules that select player targets.
     }
 }
