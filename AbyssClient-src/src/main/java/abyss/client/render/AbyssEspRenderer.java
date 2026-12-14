@@ -253,18 +253,24 @@ public class AbyssEspRenderer {
                     boolean isHostile = e instanceof HostileEntity;
                     boolean isPassive = e instanceof PassiveEntity;
                     boolean playersOnly = boolSetting(tracersModule, "PlayersOnly", true);
-                    boolean traceTarget = playersOnly
-                        ? isPlayer
-                        : (isPlayer && boolSetting(tracersModule, "TracePlayers", true))
-                            || (isHostile && boolSetting(tracersModule, "TraceHostiles", false))
-                            || (isPassive && boolSetting(tracersModule, "TracePassives", false));
+                    boolean tracePlayers = boolSetting(tracersModule, "TracePlayers", true);
+                    boolean traceTarget = (isPlayer && tracePlayers)
+                        || (!playersOnly && ((isHostile && boolSetting(tracersModule, "TraceHostiles", false))
+                            || (isPassive && boolSetting(tracersModule, "TracePassives", false))));
                     int range = Math.min(numberSetting(tracersModule, "TracerRange", 64),
                                          numberSetting(tracersModule, "MaxTraceDist", 128));
-                    if (traceTarget && mc.player.squaredDistanceTo(e) <= (double) range * range) {
+                    double distanceSq = mc.player.squaredDistanceTo(e);
+                    if (traceTarget && distanceSq <= (double) range * range) {
                         Vec3d targetCenter = interpolatedBox(e, tickDelta).getCenter();
                         float r = 1.0f;
                         float g = isPlayer ? 0.35f : (isHostile ? 0.75f : 0.90f);
                         float bCol = isPlayer ? 0.35f : (isHostile ? 0.20f : 0.35f);
+                        if (boolSetting(tracersModule, "DistanceColor", true) && range > 0) {
+                            float ratio = Math.min(1.0f, (float) (Math.sqrt(distanceSq) / range));
+                            r = ratio;
+                            g = 1.0f - ratio;
+                            bCol = 0.15f;
+                        }
                         addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                             (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
                     }
