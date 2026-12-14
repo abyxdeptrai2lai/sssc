@@ -19,6 +19,8 @@ public class TargetHUD extends Module {
         setVietnamese("Bảng mục tiêu", "Tùy chỉnh chi tiết cho Bảng mục tiêu (TargetHUD)");
     }
 
+    public static TargetHUD getInstance() { return instance; }
+
     public static boolean isActive() {
         return instance != null && instance.isEnabled();
     }
