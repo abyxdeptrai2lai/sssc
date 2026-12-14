@@ -350,28 +350,34 @@ public class AbyssEspRenderer {
                         }
                         if (chestEspOn && be instanceof EnderChestBlockEntity && inChestRange
                                 && boolSetting(chestEspModule, "EnderChests", true)
-                                && boolSetting(chestEspModule, "ChestEnder", true)) {
+                                && boolSetting(chestEspModule, "ChestEnder", true)
+                                && boolSetting(chestEspModule, "IncludeEnderChest", true)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.65f, 0.2f, 0.9f, 1.0f);
                         }
                         if (chestEspOn && be instanceof BarrelBlockEntity && inChestRange
                                 && boolSetting(chestEspModule, "Barrels", true)
-                                && boolSetting(chestEspModule, "ChestBarrel", true)) {
+                                && boolSetting(chestEspModule, "ChestBarrel", true)
+                                && boolSetting(chestEspModule, "IncludeBarrels", true)) {
                             addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                 pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.65f, 0.45f, 0.2f, 1.0f);
                         }
-                        if (shulkerEspOn && be instanceof ShulkerBoxBlockEntity
-                                && distance <= Math.pow(Math.min(
-                                    numberSetting(shulkerEspModule, "ShulkerRange", 48),
-                                    numberSetting(shulkerEspModule, "MaxShulkerDist", 96)), 2)) {
-                            boolean shulkerAllowed = !chestEspOn
+                        if ((shulkerEspOn || chestEspOn) && be instanceof ShulkerBoxBlockEntity) {
+                            int shulkerRange = shulkerEspOn
+                                ? Math.min(numberSetting(shulkerEspModule, "ShulkerRange", 48),
+                                           numberSetting(shulkerEspModule, "MaxShulkerDist", 96))
+                                : Math.min(numberSetting(chestEspModule, "ChestRange", 48),
+                                           numberSetting(chestEspModule, "ChestEspMaxDist", 64));
+                            boolean shulkerAllowed = (!chestEspOn
                                 || (boolSetting(chestEspModule, "Shulkers", true)
                                     && boolSetting(chestEspModule, "ChestShulker", true)
-                                    && boolSetting(chestEspModule, "IncludeShulker", true));
+                                    && boolSetting(chestEspModule, "IncludeShulker", true)))
+                                && distance <= (double) shulkerRange * shulkerRange;
                             if (shulkerAllowed) {
                                 addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                     pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
-                                if (boolSetting(shulkerEspModule, "TracersToShulker", false)) {
+                                if ((shulkerEspOn && boolSetting(shulkerEspModule, "TracersToShulker", false))
+                                        || (chestEspOn && boolSetting(chestEspModule, "Tracers", false))) {
                                     addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                                         pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 0.75f, 0.25f, 1.0f, 0.9f);
                                 }
