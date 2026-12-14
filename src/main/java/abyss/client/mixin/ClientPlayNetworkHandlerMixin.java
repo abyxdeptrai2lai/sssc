@@ -1,6 +1,7 @@
 package abyss.client.mixin;
 
 import abyss.client.module.pack.TotemPopCount;
+import abyss.client.module.pack.ChatCoords;
 import abyss.client.modules.impl.PingSpoof;
 import abyss.client.module.pack.Velocity;
 import java.util.concurrent.Executors;
@@ -25,6 +26,11 @@ public class ClientPlayNetworkHandlerMixin {
         t.setDaemon(true);
         return t;
     });
+
+    @Inject(method = "sendChatMessage(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void abyss$chatCoords(String content, CallbackInfo ci) {
+        if (ChatCoords.processOutgoing(content)) ci.cancel();
+    }
 
     @Inject(method = "onEntityStatus", at = @At("TAIL"), require = 0)
     private void abyss$countTotemPop(EntityStatusS2CPacket packet, CallbackInfo ci) {

@@ -6,6 +6,11 @@ import abyss.client.ui.Setting;
 import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.DisconnectedScreen;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.block.BlockWithEntity;
+import net.minecraft.item.ArmorItem;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
@@ -30,6 +35,10 @@ public final class AbyssModuleRuntime {
     private static boolean recordedDeath;
     private static Object reconnectScreen;
     private static long reconnectAt;
+    private static long nextGhostHandAt;
+    private static int inventoryCleanDelay;
+    private static int dupeScanDelay;
+    private static final Set<String> dupeWarnings = new HashSet<>();
 
     private AbyssModuleRuntime() {}
 
@@ -93,6 +102,9 @@ public final class AbyssModuleRuntime {
                     case "Jesus" -> jesus(mc, module);
                     case "SafeWalk" -> safeWalk(mc, module);
                     case "OffhandGap" -> offhandGap(mc, module);
+                    case "GhostHand" -> ghostHand(mc, module);
+                    case "InventoryCleaner" -> inventoryCleaner(mc, module);
+                    case "DupeCheck" -> dupeCheck(mc, module);
                 }
             } catch (Throwable ignored) {
                 // An optional utility module must not stop the rest of the client.
@@ -106,6 +118,94 @@ public final class AbyssModuleRuntime {
         if (autoToolPrevious >= 0 && !isEnabled(manager, "AutoTool")) {
             restoreAutoTool(mc);
         }
+    }
+
+    private static void ghostHand(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null || !mc.options.useKey.isPressed()) return;
+        long now = System.currentTimeMillis();
+        if (now < nextGhostHandAt) return;
+        double range = Math.min(7.0, Math.max(
+            settingNumber(m, "ReachBlock", 4), settingNumber(m, "InteractReach", 5)));
+        if (range <= 4.5) return;
+        var hitResult = mc.player.raycast(range, 1.0f, false);
+        if (!(hitResult instanceof BlockHitResult hit)) return;
+        double distance = mc.player.getEyePos().squaredDistanceTo(hit.getPos());
+        if (distance <= 4.5 * 4.5) return;
+        var state = mc.world.getBlockState(hit.getBlockPos());
+        if (settingBool(m, "ContainersOnly", true)
+                && !(state.getBlock() instanceof BlockWithEntity)) return;
+        mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+        mc.player.swingHand(Hand.MAIN_HAND);
+        nextGhostHandAt = now + 250L;
+    }
+
+    private static void inventoryCleaner(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+        if (settingBool(m, "OnlyInInventoryGui", true) && !(mc.currentScreen instanceof InventoryScreen)) return;
+        if (inventoryCleanDelay > 0) {
+            inventoryCleanDelay--;
+            return;
+        }
+        for (int slot = 9; slot < 36; slot++) {
+            ItemStack stack = mc.player.getInventory().getStack(slot);
+            if (stack.isEmpty()) continue;
+            boolean junk = settingBool(m, "DropJunk", false) && isKnownJunk(stack, m);
+            boolean duplicateArmor = settingBool(m, "DropDupedArmor", false)
+                && stack.getItem() instanceof ArmorItem
+                && isSameAsEquipped(mc, stack);
+            if (!junk && !duplicateArmor) continue;
+            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId,
+                slot, 1, SlotActionType.THROW, mc.player);
+            inventoryCleanDelay = Math.max(0, settingNumber(m, "CleanDelayTicks", 2));
+            return;
+        }
+    }
+
+    private static boolean isKnownJunk(ItemStack stack, Module module) {
+        if (settingBool(module, "KeepFood", true)
+                && stack.contains(net.minecraft.component.DataComponentTypes.FOOD)) return false;
+        if (settingBool(module, "KeepTools", true)
+                && (stack.getItem() instanceof net.minecraft.item.ToolItem
+                    || stack.getItem() instanceof net.minecraft.item.ArmorItem)) return false;
+        if (settingBool(module, "KeepBlocks", true)
+                && stack.getItem() instanceof net.minecraft.item.BlockItem) return false;
+        return stack.isOf(Items.ROTTEN_FLESH)
+            || stack.isOf(Items.POISONOUS_POTATO)
+            || stack.isOf(Items.SPIDER_EYE);
+    }
+
+    private static boolean isSameAsEquipped(MinecraftClient mc, ItemStack stack) {
+        for (net.minecraft.entity.EquipmentSlot slot : new net.minecraft.entity.EquipmentSlot[]{
+                net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST,
+                net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.FEET}) {
+            ItemStack equipped = mc.player.getEquippedStack(slot);
+            if (!equipped.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack, equipped)) return true;
+        }
+        return false;
+    }
+
+    private static void dupeCheck(MinecraftClient mc, Module m) {
+        if (!settingBool(m, "ScanInventory", true) || dupeScanDelay-- > 0) return;
+        dupeScanDelay = 40;
+        for (int i = 0; i < 36; i++) {
+            ItemStack candidate = mc.player.getInventory().getStack(i);
+            if (candidate.isEmpty() || candidate.getMaxCount() > 1) continue;
+            int count = 0;
+            for (int j = 0; j < 36; j++) {
+                ItemStack other = mc.player.getInventory().getStack(j);
+                if (!other.isEmpty() && ItemStack.areItemsAndComponentsEqual(candidate, other)) count++;
+            }
+            if (count > 1) {
+                String key = candidate.getItem().toString() + ":" + candidate.getName().getString();
+                if (dupeWarnings.add(key) && settingBool(m, "WarnDuplicate", true)
+                        && settingBool(m, "ChatAlert", true) && mc.inGameHud != null) {
+                    mc.inGameHud.getChatHud().addMessage(Text.literal(
+                        "DupeCheck: " + count + " identical " + candidate.getName().getString() + " items found."));
+                }
+                return;
+            }
+        }
+        dupeWarnings.clear();
     }
 
     private static void autoTool(MinecraftClient mc, Module m) {

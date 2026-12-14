@@ -10,6 +10,7 @@
     "ClientPlayerEntityMixin",
     "EntityHitboxExpandMixin",
     "AbyssHudMixin",
+    "ChatHudMixin",
     "XrayWorldRenderMixin",
     "BlockRenderManagerMixin",
     "ZoomFovMixin",
