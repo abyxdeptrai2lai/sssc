@@ -140,7 +140,15 @@ public final class AbyssModuleRuntime {
         if (now < nextClickAt) return;
         nextClickAt = now + interval;
         if ((button.equalsIgnoreCase("Left") || button.equalsIgnoreCase("Both")) && leftHeld) {
-            mc.doAttack();
+            if (mc.interactionManager != null) {
+                if (mc.crosshairTarget instanceof EntityHitResult entityHit) {
+                    mc.interactionManager.attackEntity(mc.player, entityHit.getEntity());
+                    mc.player.swingHand(Hand.MAIN_HAND);
+                } else if (mc.crosshairTarget instanceof BlockHitResult blockHit) {
+                    mc.interactionManager.updateBlockBreakingProgress(blockHit.getBlockPos(), blockHit.getSide());
+                    mc.player.swingHand(Hand.MAIN_HAND);
+                }
+            }
         }
         if ((button.equalsIgnoreCase("Right") || button.equalsIgnoreCase("Both")) && rightHeld
                 && mc.interactionManager != null) {
