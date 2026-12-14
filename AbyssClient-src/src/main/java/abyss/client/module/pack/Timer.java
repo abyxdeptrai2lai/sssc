@@ -46,7 +46,9 @@ public class Timer extends Module {
         MinecraftClient client = MinecraftClient.getInstance();
         if (timer.pauseInMenu.isEnabled() && client != null && client.currentScreen != null) return 1.0f;
 
-        int percent = timer.timerSpeedPct.getValue();
+        int percent = timer.tickMultiplier.getValue();
+        if (timer.timerSpeedPct.getValue() != 100) percent = timer.timerSpeedPct.getValue();
+        else if (timer.speedPct.getValue() != 100) percent = timer.speedPct.getValue();
         if (timer.limitHighTimer.isEnabled() || timer.safeCap.isEnabled()) {
             percent = Math.max(50, Math.min(200, percent));
         }
