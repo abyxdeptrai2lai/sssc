@@ -83,7 +83,8 @@ public final class AbyssHudRenderer {
             if (candidate != null && candidate.isEnabled() && candidate != module) enabled.add(candidate);
         }
         Setting order = module.getSetting("SortOrder");
-        if (order != null && "Alphabetical".equalsIgnoreCase(order.getMode())) {
+        boolean sortByLength = settingBool(module, "SortByLength", true);
+        if ((order != null && "Alphabetical".equalsIgnoreCase(order.getMode())) || !sortByLength) {
             enabled.sort(Comparator.comparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
         } else {
             enabled.sort(Comparator.comparingInt((Module m) -> mc.textRenderer.getWidth(displayName(m, module))).reversed());
@@ -105,14 +106,16 @@ public final class AbyssHudRenderer {
     }
 
     private static String displayName(Module active, Module hud) {
-        return settingBool(hud, "ShowVietnamese", false) ? active.getVietnameseName() : active.getName();
+        return settingBool(hud, "ShowVietnamese", false) ? active.getViName() : active.getName();
     }
 
     private static void renderTarget(DrawContext context, MinecraftClient mc, Module module) {
         if (!(mc.crosshairTarget instanceof EntityHitResult hit) || !(hit.getEntity() instanceof LivingEntity target)
                 || target == mc.player || !target.isAlive()) return;
-        int x = settingNumber(module, "HudPosX", 120);
-        int y = settingNumber(module, "HudPosY", 120);
+        int x = Math.max(4, Math.min(mc.getWindow().getScaledWidth() - 120,
+            settingNumber(module, "HudPosX", 120)));
+        int y = Math.max(4, Math.min(mc.getWindow().getScaledHeight() - 76,
+            settingNumber(module, "HudPosY", 120)));
         String name = target.getName().getString();
         String health = String.format(java.util.Locale.ROOT, "%.1f / %.1f HP", target.getHealth(), target.getMaxHealth());
         String distance = String.format(java.util.Locale.ROOT, "%.1f m", mc.player.distanceTo(target));
@@ -125,21 +128,32 @@ public final class AbyssHudRenderer {
                 }
             }
         }
-        int width = Math.max(mc.textRenderer.getWidth(name), Math.max(mc.textRenderer.getWidth(health),
-            Math.max(mc.textRenderer.getWidth(distance), mc.textRenderer.getWidth(pops)))) + 14;
-        context.fill(x - 5, y - 5, x + width, y + 59, 0xAA101018);
+        boolean showArmor = settingBool(module, "ShowArmor", true) && target instanceof PlayerEntity;
+        int armorWidth = showArmor ? 4 * 18 : 0;
+        int width = Math.max(armorWidth, Math.max(mc.textRenderer.getWidth(name),
+            Math.max(mc.textRenderer.getWidth(health),
+                Math.max(mc.textRenderer.getWidth(distance), mc.textRenderer.getWidth(pops))))) + 14;
+        context.fill(x - 5, y - 5, x + width, y + 70, 0xAA101018);
         context.drawText(mc.textRenderer, name, x, y, 0xFFFFFFFF, true);
-        if (settingBool(module, "ShowHealthBar", true)) context.drawText(mc.textRenderer, health, x, y + 12, 0xFF55FF55, true);
-        if (settingBool(module, "ShowDistance", true)) context.drawText(mc.textRenderer, distance, x, y + 24, 0xFFCCCCCC, true);
-        if (!pops.isEmpty()) context.drawText(mc.textRenderer, pops, x, y + 36, 0xFFFFCC55, true);
-        if (settingBool(module, "ShowArmor", true) && target instanceof PlayerEntity player) {
+        if (settingBool(module, "ShowHealthBar", true)) {
+            context.drawText(mc.textRenderer, health, x, y + 12, 0xFF55FF55, true);
+            int barWidth = Math.max(1, width - 14);
+            int barY = y + 25;
+            float ratio = target.getMaxHealth() <= 0.0f ? 0.0f
+                : Math.max(0.0f, Math.min(1.0f, target.getHealth() / target.getMaxHealth()));
+            context.fill(x, barY, x + barWidth, barY + 4, 0xFF552222);
+            context.fill(x, barY, x + Math.round(barWidth * ratio), barY + 4, 0xFF55CC66);
+        }
+        if (settingBool(module, "ShowDistance", true)) context.drawText(mc.textRenderer, distance, x, y + 34, 0xFFCCCCCC, true);
+        if (!pops.isEmpty()) context.drawText(mc.textRenderer, pops, x, y + 46, 0xFFFFCC55, true);
+        if (showArmor && target instanceof PlayerEntity player) {
             int iconX = x;
             for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
                 ItemStack stack = player.getEquippedStack(slot);
                 if (!stack.isEmpty()) {
-                    context.drawItem(stack, iconX, y + 34);
-                    iconX += 18;
+                    context.drawItem(stack, iconX, y + 55);
                 }
+                iconX += 18;
             }
         }
     }
