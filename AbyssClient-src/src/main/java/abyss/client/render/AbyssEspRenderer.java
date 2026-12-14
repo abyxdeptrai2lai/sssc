@@ -54,6 +54,17 @@ public class AbyssEspRenderer {
     private static final int MAX_RENDER_BASE = 250;
     private static final int SPECIAL_SCAN_BUDGET_PER_FRAME = 4096;
     private static final int MAX_SPECIAL_BLOCKS = 1600;
+    private static final int BLOCK_ENTITY_CHUNKS_PER_FRAME = 4;
+    private static final int MAX_BLOCK_ENTITY_POSITIONS = 2000;
+    private static final List<BlockPos> cachedBlockEntityPositions = new ArrayList<>();
+    private static net.minecraft.world.World blockEntityScanWorld;
+    private static int blockEntityCenterX = Integer.MIN_VALUE;
+    private static int blockEntityCenterZ = Integer.MIN_VALUE;
+    private static int blockEntityScanRadius = -1;
+    private static int blockEntityScanDx;
+    private static int blockEntityScanDz;
+    private static boolean blockEntityScanActive;
+    private static long blockEntityLastScanTick = Long.MIN_VALUE;
     private static long lastSpecialBlockScan = Long.MIN_VALUE;
     private static net.minecraft.world.World lastSpecialBlockWorld;
     private static BlockPos lastSpecialBlockCenter;
@@ -433,96 +444,145 @@ public class AbyssEspRenderer {
         }
 
         if (chestEspOn || shulkerEspOn || spawnerEspOn) {
-            int cx = mc.player.getChunkPos().x;
-            int cz = mc.player.getChunkPos().z;
-            int scanRange = 64;
-            if (chestEspOn) scanRange = Math.max(scanRange, numberSetting(chestEspModule, "ChestRange", 48));
-            if (shulkerEspOn) scanRange = Math.max(scanRange, numberSetting(shulkerEspModule, "ShulkerRange", 48));
-            if (spawnerEspOn) scanRange = Math.max(scanRange, numberSetting(spawnerEspModule, "SpawnerRange", 48));
-            int chunkRadius = Math.max(1, Math.min(4, (scanRange + 15) / 16));
+            int scanRange = 8;
+            if (chestEspOn) scanRange = Math.max(scanRange, Math.min(192,
+                Math.max(8, numberSetting(chestEspModule, "ChestRange", 48))));
+            if (shulkerEspOn) scanRange = Math.max(scanRange, Math.min(192,
+                Math.max(8, numberSetting(shulkerEspModule, "ShulkerRange", 48))));
+            if (spawnerEspOn) scanRange = Math.max(scanRange, Math.min(192,
+                Math.max(8, numberSetting(spawnerEspModule, "SpawnerRange", 48))));
+
+            List<BlockPos> blockEntityPositions = getNearbyBlockEntityPositions(mc, scanRange);
             BufferBuilder blockLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-            for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
-                for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
-                    WorldChunk chunk = mc.world.getChunk(cx + dx, cz + dz);
-                    if (chunk == null) continue;
-                    for (BlockEntity be : chunk.getBlockEntities().values()) {
-                        BlockPos pos = be.getPos();
-                        double distance = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-                        int chestRange = Math.min(numberSetting(chestEspModule, "ChestRange", 48),
-                            Math.min(numberSetting(chestEspModule, "MaxDistance", 64),
-                                     numberSetting(chestEspModule, "ChestEspMaxDist", 64)));
-                        boolean inChestRange = distance <= (double) chestRange * chestRange;
-                        Block blockAtPos = mc.world.getBlockState(pos).getBlock();
-                        boolean normalChest = blockAtPos == Blocks.CHEST
-                            && boolSetting(chestEspModule, "Chests", true)
-                            && boolSetting(chestEspModule, "ChestNormal", true);
-                        boolean trappedChest = blockAtPos == Blocks.TRAPPED_CHEST
-                            && boolSetting(chestEspModule, "TrappedChests", true)
-                            && boolSetting(chestEspModule, "ChestTrapped", true);
-                        if (chestEspOn && be instanceof ChestBlockEntity && inChestRange
-                                && (normalChest || trappedChest)) {
-                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.82f, 0.10f, 1.0f);
-                            if (boolSetting(chestEspModule, "Tracers", false)) {
-                                addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 1.0f, 0.82f, 0.10f, 0.9f);
-                            }
+            BufferBuilder blockFills = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+            int filledBoxes = 0;
+
+            for (BlockPos pos : blockEntityPositions) {
+                double distance = mc.player.squaredDistanceTo(
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                BlockEntity be = mc.world.getBlockEntity(pos);
+                if (be == null) continue;
+
+                Block blockAtPos = mc.world.getBlockState(pos).getBlock();
+                boolean outlineOnly = boolSetting(chestEspModule, "OutlineOnly", false);
+                int chestRange = Math.max(1, numberSetting(chestEspModule, "ChestRange", 48));
+                boolean inChestRange = distance <= (double) chestRange * chestRange;
+
+                boolean normalChest = blockAtPos == Blocks.CHEST
+                    && boolSetting(chestEspModule, "Chests", true)
+                    && boolSetting(chestEspModule, "ChestNormal", true);
+                boolean trappedChest = blockAtPos == Blocks.TRAPPED_CHEST
+                    && boolSetting(chestEspModule, "TrappedChests", true)
+                    && boolSetting(chestEspModule, "ChestTrapped", true);
+
+                if (chestEspOn && be instanceof ChestBlockEntity && inChestRange
+                        && (normalChest || trappedChest)) {
+                    float red = trappedChest ? 0.95f : 1.0f;
+                    float green = trappedChest ? 0.40f : 0.82f;
+                    float blue = trappedChest ? 0.10f : 0.10f;
+                    if (!outlineOnly) {
+                        addBoxQuads(blockFills, mat, pos.getX(), pos.getY(), pos.getZ(),
+                            pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                            red, green, blue, 0.16f);
+                        filledBoxes++;
+                    }
+                    addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                        red, green, blue, 1.0f);
+                    if (boolSetting(chestEspModule, "Tracers", false)) {
+                        addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
+                            red, green, blue, 0.9f);
+                    }
+                }
+
+                if (chestEspOn && be instanceof EnderChestBlockEntity && inChestRange
+                        && boolSetting(chestEspModule, "EnderChests", true)
+                        && boolSetting(chestEspModule, "ChestEnder", true)
+                        && boolSetting(chestEspModule, "IncludeEnderChest", true)) {
+                    if (!outlineOnly) {
+                        addBoxQuads(blockFills, mat, pos.getX(), pos.getY(), pos.getZ(),
+                            pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                            0.65f, 0.2f, 0.9f, 0.16f);
+                        filledBoxes++;
+                    }
+                    addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                        0.65f, 0.2f, 0.9f, 1.0f);
+                    if (boolSetting(chestEspModule, "Tracers", false)) {
+                        addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
+                            0.65f, 0.2f, 0.9f, 0.9f);
+                    }
+                }
+
+                if (chestEspOn && be instanceof BarrelBlockEntity && inChestRange
+                        && boolSetting(chestEspModule, "Barrels", true)
+                        && boolSetting(chestEspModule, "ChestBarrel", true)
+                        && boolSetting(chestEspModule, "IncludeBarrels", true)) {
+                    if (!outlineOnly) {
+                        addBoxQuads(blockFills, mat, pos.getX(), pos.getY(), pos.getZ(),
+                            pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                            0.65f, 0.45f, 0.2f, 0.16f);
+                        filledBoxes++;
+                    }
+                    addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                        0.65f, 0.45f, 0.2f, 1.0f);
+                    if (boolSetting(chestEspModule, "Tracers", false)) {
+                        addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
+                            0.65f, 0.45f, 0.2f, 0.9f);
+                    }
+                }
+
+                if (be instanceof ShulkerBoxBlockEntity) {
+                    boolean chestAllowsShulker = chestEspOn && inChestRange
+                        && boolSetting(chestEspModule, "Shulkers", true)
+                        && boolSetting(chestEspModule, "ChestShulker", true)
+                        && boolSetting(chestEspModule, "IncludeShulker", true);
+                    int shulkerRange = shulkerEspOn
+                        ? Math.max(1, numberSetting(shulkerEspModule, "ShulkerRange", 48)) : 0;
+                    boolean shulkerModuleAllows = shulkerEspOn
+                        && distance <= (double) shulkerRange * shulkerRange;
+                    if (chestAllowsShulker || shulkerModuleAllows) {
+                        float[] rgb = shulkerRgb(blockAtPos,
+                            shulkerEspOn && boolSetting(shulkerEspModule, "ColorByDye", true));
+                        if (!outlineOnly && chestAllowsShulker) {
+                            addBoxQuads(blockFills, mat, pos.getX(), pos.getY(), pos.getZ(),
+                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                                rgb[0], rgb[1], rgb[2], 0.16f);
+                            filledBoxes++;
                         }
-                        if (chestEspOn && be instanceof EnderChestBlockEntity && inChestRange
-                                && boolSetting(chestEspModule, "EnderChests", true)
-                                && boolSetting(chestEspModule, "ChestEnder", true)
-                                && boolSetting(chestEspModule, "IncludeEnderChest", true)) {
-                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.65f, 0.2f, 0.9f, 1.0f);
-                            if (boolSetting(chestEspModule, "Tracers", false)) {
-                                addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 0.65f, 0.2f, 0.9f, 0.9f);
-                            }
-                        }
-                        if (chestEspOn && be instanceof BarrelBlockEntity && inChestRange
-                                && boolSetting(chestEspModule, "Barrels", true)
-                                && boolSetting(chestEspModule, "ChestBarrel", true)
-                                && boolSetting(chestEspModule, "IncludeBarrels", true)) {
-                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.65f, 0.45f, 0.2f, 1.0f);
-                            if (boolSetting(chestEspModule, "Tracers", false)) {
-                                addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 0.65f, 0.45f, 0.2f, 0.9f);
-                            }
-                        }
-                        if ((shulkerEspOn || chestEspOn) && be instanceof ShulkerBoxBlockEntity) {
-                            int shulkerRange = shulkerEspOn
-                                ? Math.min(numberSetting(shulkerEspModule, "ShulkerRange", 48),
-                                           numberSetting(shulkerEspModule, "MaxShulkerDist", 96))
-                                : Math.min(numberSetting(chestEspModule, "ChestRange", 48),
-                                           Math.min(numberSetting(chestEspModule, "MaxDistance", 64),
-                                                    numberSetting(chestEspModule, "ChestEspMaxDist", 64)));
-                            boolean shulkerAllowed = (!chestEspOn
-                                || (boolSetting(chestEspModule, "Shulkers", true)
-                                    && boolSetting(chestEspModule, "ChestShulker", true)
-                                    && boolSetting(chestEspModule, "IncludeShulker", true)))
-                                && distance <= (double) shulkerRange * shulkerRange;
-                            if (shulkerAllowed) {
-                                addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                    pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 0.75f, 0.25f, 1.0f, 1.0f);
-                                if ((shulkerEspOn && boolSetting(shulkerEspModule, "TracersToShulker", false))
-                                        || (chestEspOn && boolSetting(chestEspModule, "Tracers", false))) {
-                                    addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                                        pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 0.75f, 0.25f, 1.0f, 0.9f);
-                                }
-                            }
-                        }
-                        if (spawnerEspOn && be instanceof MobSpawnerBlockEntity
-                                && distance <= Math.pow(Math.min(numberSetting(spawnerEspModule, "SpawnerRange", 48), numberSetting(spawnerEspModule, "MaxSpawnerDist", 96)), 2)) {
-                            addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.35f, 0.15f, 1.0f);
-                            if (boolSetting(spawnerEspModule, "TracersToSpawner", false)) {
-                                addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                                    pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 1.0f, 0.35f, 0.15f, 0.9f);
-                            }
+                        addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                            pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                            rgb[0], rgb[1], rgb[2], 1.0f);
+                        if ((shulkerModuleAllows && boolSetting(shulkerEspModule, "TracersToShulker", false))
+                                || (chestAllowsShulker && boolSetting(chestEspModule, "Tracers", false))) {
+                            addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                                pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
+                                rgb[0], rgb[1], rgb[2], 0.9f);
                         }
                     }
                 }
+
+                if (spawnerEspOn && be instanceof MobSpawnerBlockEntity
+                        && distance <= Math.pow(Math.max(1, numberSetting(spawnerEspModule, "SpawnerRange", 48)), 2)) {
+                    addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                        1.0f, 0.35f, 0.15f, 1.0f);
+                    if (boolSetting(spawnerEspModule, "TracersToSpawner", false)) {
+                        addLine(blockLines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                            pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
+                            1.0f, 0.35f, 0.15f, 0.9f);
+                    }
+                }
+            }
+
+            if (filledBoxes > 0) {
+                try { BufferRenderer.drawWithGlobalProgram(blockFills.end()); } catch (Exception ignored) {}
+            } else {
+                blockFills.end();
             }
             try { BufferRenderer.drawWithGlobalProgram(blockLines.end()); } catch (Exception ignored) {}
         }
@@ -532,6 +592,90 @@ public class AbyssEspRenderer {
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
         RenderSystem.lineWidth(1.0f);
+    }
+
+    private static List<BlockPos> getNearbyBlockEntityPositions(MinecraftClient mc, int range) {
+        int chunkX = mc.player.getChunkPos().x;
+        int chunkZ = mc.player.getChunkPos().z;
+        int radius = Math.min(13, Math.max(1, (Math.max(1, range) + 15) / 16 + 1));
+        long worldTick = mc.world.getTime();
+
+        boolean cacheInvalid = blockEntityScanWorld != mc.world
+            || blockEntityCenterX != chunkX
+            || blockEntityCenterZ != chunkZ
+            || blockEntityScanRadius != radius;
+        boolean refreshDue = !blockEntityScanActive
+            && worldTick - blockEntityLastScanTick >= 20L;
+
+        if (cacheInvalid || refreshDue) {
+            blockEntityScanWorld = mc.world;
+            blockEntityCenterX = chunkX;
+            blockEntityCenterZ = chunkZ;
+            blockEntityScanRadius = radius;
+            blockEntityScanDx = -radius;
+            blockEntityScanDz = -radius;
+            blockEntityScanActive = true;
+            cachedBlockEntityPositions.clear();
+        }
+
+        int visitedChunks = 0;
+        while (blockEntityScanActive && visitedChunks < BLOCK_ENTITY_CHUNKS_PER_FRAME) {
+            WorldChunk chunk = mc.world.getChunk(
+                blockEntityCenterX + blockEntityScanDx,
+                blockEntityCenterZ + blockEntityScanDz);
+            if (chunk != null) {
+                for (BlockEntity entity : chunk.getBlockEntities().values()) {
+                    if (!(entity instanceof ChestBlockEntity)
+                            && !(entity instanceof EnderChestBlockEntity)
+                            && !(entity instanceof BarrelBlockEntity)
+                            && !(entity instanceof ShulkerBoxBlockEntity)
+                            && !(entity instanceof MobSpawnerBlockEntity)) {
+                        continue;
+                    }
+                    BlockPos pos = entity.getPos();
+                    double distanceSq = mc.player.squaredDistanceTo(
+                        pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                    if (distanceSq <= (double) range * range
+                            && cachedBlockEntityPositions.size() < MAX_BLOCK_ENTITY_POSITIONS) {
+                        cachedBlockEntityPositions.add(pos.toImmutable());
+                    }
+                }
+            }
+
+            blockEntityScanDz++;
+            if (blockEntityScanDz > radius) {
+                blockEntityScanDz = -radius;
+                blockEntityScanDx++;
+                if (blockEntityScanDx > radius) {
+                    blockEntityScanActive = false;
+                    blockEntityLastScanTick = worldTick;
+                }
+            }
+            visitedChunks++;
+        }
+        return cachedBlockEntityPositions;
+    }
+
+    private static float[] shulkerRgb(Block block, boolean colorByDye) {
+        if (!colorByDye) return new float[]{0.75f, 0.25f, 1.0f};
+        String id = net.minecraft.registry.Registries.BLOCK.getId(block).getPath();
+        if (id.startsWith("white_")) return new float[]{0.92f, 0.92f, 0.92f};
+        if (id.startsWith("orange_")) return new float[]{1.0f, 0.52f, 0.12f};
+        if (id.startsWith("magenta_")) return new float[]{0.85f, 0.25f, 0.72f};
+        if (id.startsWith("light_blue_")) return new float[]{0.35f, 0.72f, 1.0f};
+        if (id.startsWith("yellow_")) return new float[]{1.0f, 0.90f, 0.18f};
+        if (id.startsWith("lime_")) return new float[]{0.55f, 0.9f, 0.18f};
+        if (id.startsWith("pink_")) return new float[]{1.0f, 0.55f, 0.72f};
+        if (id.startsWith("gray_")) return new float[]{0.40f, 0.42f, 0.45f};
+        if (id.startsWith("light_gray_")) return new float[]{0.72f, 0.73f, 0.70f};
+        if (id.startsWith("cyan_")) return new float[]{0.20f, 0.72f, 0.72f};
+        if (id.startsWith("purple_") || id.equals("shulker_box")) return new float[]{0.75f, 0.25f, 1.0f};
+        if (id.startsWith("blue_")) return new float[]{0.18f, 0.32f, 0.9f};
+        if (id.startsWith("brown_")) return new float[]{0.55f, 0.34f, 0.18f};
+        if (id.startsWith("green_")) return new float[]{0.20f, 0.55f, 0.20f};
+        if (id.startsWith("red_")) return new float[]{0.9f, 0.16f, 0.16f};
+        if (id.startsWith("black_")) return new float[]{0.18f, 0.18f, 0.20f};
+        return new float[]{0.75f, 0.25f, 1.0f};
     }
 
     private static boolean isValuable(ItemEntity item) {
