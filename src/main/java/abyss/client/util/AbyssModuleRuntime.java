@@ -38,6 +38,9 @@ public final class AbyssModuleRuntime {
     private static long nextGhostHandAt;
     private static int inventoryCleanDelay;
     private static int dupeScanDelay;
+    private static int surroundDelay;
+    private static int selfTrapDelay;
+    private static int holeFillerDelay;
     private static final Set<String> dupeWarnings = new HashSet<>();
 
     private AbyssModuleRuntime() {}
@@ -105,6 +108,9 @@ public final class AbyssModuleRuntime {
                     case "GhostHand" -> ghostHand(mc, module);
                     case "InventoryCleaner" -> inventoryCleaner(mc, module);
                     case "DupeCheck" -> dupeCheck(mc, module);
+                    case "Surround" -> surround(mc, module);
+                    case "SelfTrap" -> selfTrap(mc, module);
+                    case "HoleFiller" -> holeFiller(mc, module);
                 }
             } catch (Throwable ignored) {
                 // An optional utility module must not stop the rest of the client.
@@ -206,6 +212,124 @@ public final class AbyssModuleRuntime {
             }
         }
         dupeWarnings.clear();
+    }
+
+
+    private static void surround(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null) return;
+        if (settingBool(m, "OnlyOnGround", true) && !mc.player.isOnGround()) return;
+        if (settingBool(m, "OnlyWhenStanding", true)
+                && (mc.player.forwardSpeed != 0.0f || mc.player.sidewaysSpeed != 0.0f)) return;
+        if (settingBool(m, "OnlySneak", false) && !mc.player.isSneaking()) return;
+        if (surroundDelay > 0) { surroundDelay--; return; }
+        BlockPos base = mc.player.getBlockPos();
+        int max = Math.max(1, Math.min(8, settingNumber(m, "BlocksPerTick", settingNumber(m, "MaxSurroundBlocks", 4))));
+        boolean obsidianOnly = !"Any".equalsIgnoreCase(settingMode(m, "BlockType", "Obsidian"));
+        int placed = 0;
+        for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            if (placed >= max) break;
+            if (placeBlockAt(mc, base.offset(direction), obsidianOnly, settingBool(m, "Swing", true))) placed++;
+        }
+        if (settingBool(m, "ProtectHead", false) && placed < max) {
+            if (placeBlockAt(mc, base.up(2), obsidianOnly, settingBool(m, "Swing", true))) placed++;
+        }
+        if (placed > 0) surroundDelay = Math.max(settingNumber(m, "TickDelay", 0),
+            Math.max(settingNumber(m, "StepDelay", 0), settingNumber(m, "SurroundDelayTicks", 0)));
+    }
+
+    private static void selfTrap(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null) return;
+        if (settingBool(m, "OnlySafe", true) && !mc.player.isOnGround()) return;
+        if (selfTrapDelay > 0) { selfTrapDelay--; return; }
+        BlockPos base = mc.player.getBlockPos();
+        String mode = settingMode(m, "TrapMode", "FullBox");
+        boolean obsidianOnly = settingBool(m, "OnlyObsidian", true);
+        int max = Math.max(1, Math.min(8, settingNumber(m, "BlocksPerTick", 3)));
+        int placed = 0;
+        if ("HeadOnly".equalsIgnoreCase(mode)) {
+            if (placeBlockAt(mc, base.up(2), obsidianOnly, true)) placed++;
+        } else {
+            for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                if (placed >= max) break;
+                if (placeBlockAt(mc, base.offset(direction), obsidianOnly, true)) placed++;
+            }
+            if ("FullBox".equalsIgnoreCase(mode) && settingBool(m, "HeadCover", true) && placed < max) {
+                if (placeBlockAt(mc, base.up(2), obsidianOnly, true)) placed++;
+            } else if ("AntiStep".equalsIgnoreCase(mode) && placed < max) {
+                for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                    if (placed >= max) break;
+                    if (placeBlockAt(mc, base.up().offset(direction), obsidianOnly, true)) placed++;
+                }
+            }
+        }
+        if (placed > 0) selfTrapDelay = Math.max(0, settingNumber(m, "StepDelay", 0));
+    }
+
+    private static void holeFiller(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null) return;
+        if (holeFillerDelay > 0) { holeFillerDelay--; return; }
+        int range = Math.max(1, Math.min(7, settingNumber(m, "HorizontalRange", settingNumber(m, "HoleRange", 4))));
+        int vertical = Math.max(1, Math.min(6, settingNumber(m, "VerticalRange", 3)));
+        int max = Math.max(1, Math.min(8, settingNumber(m, "MaxPerTick", settingNumber(m, "MaxHolesTick", 2))));
+        BlockPos center = mc.player.getBlockPos();
+        int placed = 0;
+        for (int dy = -vertical; dy <= vertical && placed < max; dy++) {
+            for (int dx = -range; dx <= range && placed < max; dx++) {
+                for (int dz = -range; dz <= range && placed < max; dz++) {
+                    BlockPos pos = center.add(dx, dy, dz);
+                    if (!mc.world.getBlockState(pos).isReplaceable()
+                            || mc.world.getBlockState(pos.up()).isReplaceable()
+                            || mc.world.getBlockState(pos.down()).isReplaceable()) continue;
+                    if (mc.player.getBoundingBox().intersects(
+                            pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, pos.getY() + 1.0, pos.getZ() + 1.0)) continue;
+                    boolean enclosed = true;
+                    for (net.minecraft.util.math.Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                        if (mc.world.getBlockState(pos.offset(direction)).isReplaceable()) {
+                            enclosed = false;
+                            break;
+                        }
+                    }
+                    if (!enclosed) continue;
+                    double distSq = mc.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                    if (distSq > (double)range * range + (double)vertical * vertical) continue;
+                    if (placeBlockAt(mc, pos, settingBool(m, "PreferObsidianHole", true),
+                            settingBool(m, "Swing", true))) placed++;
+                }
+            }
+        }
+        if (placed > 0) holeFillerDelay = Math.max(
+            settingNumber(m, "PlaceDelay", 0), settingNumber(m, "FillDelayTicks", 0));
+    }
+
+    private static boolean placeBlockAt(MinecraftClient mc, BlockPos target, boolean obsidianOnly, boolean swing) {
+        if (mc.interactionManager == null || !mc.world.getBlockState(target).isReplaceable()) return false;
+        if (mc.player.squaredDistanceTo(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5) > 36.0) return false;
+        int slot = -1;
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = mc.player.getInventory().getStack(i);
+            if (stack.getItem() instanceof net.minecraft.item.BlockItem
+                    && (!obsidianOnly || stack.isOf(Items.OBSIDIAN) || stack.isOf(Items.ENDER_CHEST))) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) return false;
+        int previous = mc.player.getInventory().selectedSlot;
+        mc.player.getInventory().selectedSlot = slot;
+        for (net.minecraft.util.math.Direction face : net.minecraft.util.math.Direction.values()) {
+            BlockPos neighbor = target.offset(face.getOpposite());
+            var state = mc.world.getBlockState(neighbor);
+            if (state.isReplaceable() || state.getCollisionShape(mc.world, neighbor).isEmpty()) continue;
+            Vec3d hitPos = Vec3d.ofCenter(neighbor).add(
+                face.getOffsetX() * 0.5, face.getOffsetY() * 0.5, face.getOffsetZ() * 0.5);
+            BlockHitResult hit = new BlockHitResult(hitPos, face, neighbor, false);
+            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+            if (swing) mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.getInventory().selectedSlot = previous;
+            return true;
+        }
+        mc.player.getInventory().selectedSlot = previous;
+        return false;
     }
 
     private static void autoTool(MinecraftClient mc, Module m) {

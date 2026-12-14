@@ -17,6 +17,7 @@ import abyss.client.module.pack.ShulkerESP;
 import abyss.client.module.pack.SpawnerESP;
 import abyss.client.module.pack.Tracers;
 import abyss.client.module.pack.Nametags;
+import abyss.client.module.pack.Waypoints;
 import abyss.client.module.pack.Xray;
 import abyss.client.ui.Setting;
 import net.minecraft.entity.passive.PassiveEntity;
@@ -77,6 +78,7 @@ public class AbyssEspRenderer {
         SpawnerESP spawnerEspModule = null;
         BlockESP blockEspModule = null;
         Nametags nametagsModule = null;
+        Waypoints waypointsModule = null;
 
         for (Module m : mm.getModules()) {
             if (m == null || !m.isEnabled()) continue;
@@ -95,6 +97,7 @@ public class AbyssEspRenderer {
             else if (m instanceof SpawnerESP spawner) spawnerEspModule = spawner;
             else if (m instanceof BlockESP blockEsp) blockEspModule = blockEsp;
             else if (m instanceof Nametags tags) nametagsModule = tags;
+            else if (m instanceof Waypoints waypoints) waypointsModule = waypoints;
         }
 
         boolean bedEspOn = bedEspModule != null;
@@ -110,7 +113,8 @@ public class AbyssEspRenderer {
         boolean spawnerEspOn = spawnerEspModule != null;
         boolean blockEspOn = blockEspModule != null;
         boolean nametagsOn = nametagsModule != null;
-        if (xray == null && baseFinder == null && !bedEspOn && !holeEspOn && !healthTagsOn && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !nametagsOn) return;
+        boolean waypointsOn = waypointsModule != null;
+        if (xray == null && baseFinder == null && !bedEspOn && !holeEspOn && !healthTagsOn && !playerEspOn && !crystalEspOn && !tracersOn && !mobEspOn && !itemEspOn && !chestEspOn && !shulkerEspOn && !spawnerEspOn && !blockEspOn && !nametagsOn && !waypointsOn) return;
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
@@ -196,6 +200,27 @@ public class AbyssEspRenderer {
                 }
                 try { BufferRenderer.drawWithGlobalProgram(selectedLines.end()); } catch (Exception ignored) {}
             }
+        }
+
+        if (waypointsOn) {
+            BufferBuilder waypointLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+            String currentDimension = mc.world.getRegistryKey().getValue().toString();
+            for (Waypoints.Waypoint waypoint : Waypoints.getWaypoints()) {
+                if (!currentDimension.equals(waypoint.dimension())) continue;
+                Vec3d pos = waypoint.position();
+                addBoxLines(waypointLines, mat, (float)pos.x - 0.25f, (float)pos.y, (float)pos.z - 0.25f,
+                    (float)pos.x + 0.25f, (float)pos.y + 1.0f, (float)pos.z + 0.25f,
+                    1.0f, 0.75f, 0.10f, 1.0f);
+                if (Waypoints.showBeam()) {
+                    addLine(waypointLines, mat, (float)rayOrigin.x, (float)rayOrigin.y, (float)rayOrigin.z,
+                        (float)pos.x, (float)pos.y + 0.5f, (float)pos.z, 1.0f, 0.75f, 0.10f, 0.85f);
+                }
+                int distance = (int)mc.player.getPos().distanceTo(pos);
+                drawWorldPositionLabel(mc, camera, camPos,
+                    new Vec3d(pos.x, pos.y + 1.2, pos.z),
+                    waypoint.name() + " " + distance + "m", 0xFFFFDD88);
+            }
+            try { BufferRenderer.drawWithGlobalProgram(waypointLines.end()); } catch (Exception ignored) {}
         }
 
         if (holeEspOn) {

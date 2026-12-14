@@ -2,6 +2,7 @@ package abyss.client.mixin;
 
 import abyss.client.module.pack.TotemPopCount;
 import abyss.client.module.pack.ChatCoords;
+import abyss.client.module.pack.Waypoints;
 import abyss.client.modules.impl.PingSpoof;
 import abyss.client.module.pack.Velocity;
 import java.util.concurrent.Executors;
@@ -29,7 +30,7 @@ public class ClientPlayNetworkHandlerMixin {
 
     @Inject(method = "sendChatMessage(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void abyss$chatCoords(String content, CallbackInfo ci) {
-        if (ChatCoords.processOutgoing(content)) ci.cancel();
+        if (Waypoints.processCommand(content) || ChatCoords.processOutgoing(content)) ci.cancel();
     }
 
     @Inject(method = "onEntityStatus", at = @At("TAIL"), require = 0)
