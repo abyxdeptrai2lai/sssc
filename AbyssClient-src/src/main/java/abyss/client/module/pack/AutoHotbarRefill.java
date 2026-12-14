@@ -77,9 +77,7 @@ public class AutoHotbarRefill extends Module {
                 }
             }
         }
-        if (targetHotbarSlot == -1) {
-            targetHotbarSlot = 8;
-        }
+        if (targetHotbarSlot == -1) return false;
 
         int invSlot = -1;
         for (int i = 9; i < 36; i++) {
