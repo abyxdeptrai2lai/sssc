@@ -8,24 +8,22 @@ public class ArmorHUD extends Module {
     private static ArmorHUD instance;
     private final Setting s0 = addAndReturn(Setting.bool("ShowDurability", true));
     private final Setting s1 = addAndReturn(Setting.mode("Orientation", java.util.List.of("Horizontal", "Vertical"), 0));
+    private final Setting showDurabilityPct = addAndReturn(Setting.bool("ShowDurabilityPct", true));
+    private final Setting horizontalLayout = addAndReturn(Setting.bool("HorizontalLayout", true));
+    private final Setting warnLowDurability = addAndReturn(Setting.bool("WarnLowDurability", true));
 
     public ArmorHUD() {
         super("ArmorHUD", "ArmorHUD (ESP)", Category.ESP);
         instance = this;
-        addSetting(Setting.bool("ShowDurabilityPct", true));
-        addSetting(Setting.bool("HorizontalLayout", true));
-        addSetting(Setting.bool("WarnLowDurability", true));
-        setVietnamese("Bảng giáp", "Tùy chỉnh chi tiết cho Bảng giáp (ArmorHUD)");
+        setVietnamese("Bảng giáp", "Hiển thị giáp đang mặc và độ bền");
     }
 
     public static ArmorHUD getInstance() { return instance; }
+    public static boolean isActive() { return instance != null && instance.isEnabled(); }
 
-    public static boolean isActive() {
-        return instance != null && instance.isEnabled();
-    }
-
-    public boolean showDurability() { return getSetting("ShowDurability").isEnabled(); }
-    public boolean verticalLayout() { return "Vertical".equals(getSetting("Orientation").getMode()); }
+    public boolean showDurability() { return s0.isEnabled() && showDurabilityPct.isEnabled(); }
+    public boolean verticalLayout() { return "Vertical".equals(s1.getMode()) || !horizontalLayout.isEnabled(); }
+    public boolean warnLowDurability() { return warnLowDurability.isEnabled(); }
 
     private Setting addAndReturn(Setting s) {
         addSetting(s);
@@ -34,6 +32,6 @@ public class ArmorHUD extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        // HUD is rendered by InGameHudMixin.
     }
 }
