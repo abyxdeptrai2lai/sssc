@@ -13,7 +13,7 @@ public class ArrayListHUD extends Module {
         addSetting(Setting.mode("SortOrder", java.util.List.of("Length", "Alphabetical"), 0));
         addSetting(Setting.bool("ShowKeybinds", true));
         addSetting(Setting.bool("ShowVietnamese", false));
-        setVietnamese("Danh sách bật", "Tùy chỉnh chi tiết cho Danh sách bật (ArrayListHUD)");
+        setVietnamese("Danh sách bật", "Hiển thị các module đang bật trên HUD");
     }
 
     private Setting addAndReturn(Setting s) {
@@ -21,8 +21,28 @@ public class ArrayListHUD extends Module {
         return s;
     }
 
+    public boolean sortByLength() {
+        Setting order = getSetting("SortOrder");
+        if (order != null && "Alphabetical".equals(order.getMode())) return false;
+        return s0.isEnabled();
+    }
+
+    public boolean showCategory() {
+        return s1.isEnabled();
+    }
+
+    public boolean showKeybinds() {
+        Setting setting = getSetting("ShowKeybinds");
+        return setting != null && setting.isEnabled();
+    }
+
+    public boolean showVietnamese() {
+        Setting setting = getSetting("ShowVietnamese");
+        return setting != null && setting.isEnabled();
+    }
+
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        // Rendering is handled by AbyssRuntimeHooks.
     }
 }
