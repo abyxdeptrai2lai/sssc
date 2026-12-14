@@ -69,10 +69,10 @@ public class AutoEXP extends Module {
             ItemStack stack = mc.player.getInventory().getStack(i);
             if (!stack.isEmpty() && stack.isDamageable() && stack.isDamaged()) {
                 int remaining = (stack.getMaxDamage() - stack.getDamage()) * 100 / stack.getMaxDamage();
-                if (remaining < threshold) return true;
+                if (!stopWhenFull.isEnabled() || remaining < threshold) return true;
             }
         }
-        return !stopWhenFull.isEnabled() && false;
+        return false;
     }
 
     private int findBottleSlot() {
