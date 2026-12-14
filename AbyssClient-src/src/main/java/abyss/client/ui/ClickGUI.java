@@ -71,6 +71,7 @@ public class ClickGUI extends Screen {
         "soundfilter", "tpsmeter", "fpsboost", "zoom"
     );
 
+    private String activeTopTab = "Modules";
     private Group group = Group.COMBAT;
     private Module selected;
     private Module binding;
@@ -177,7 +178,7 @@ public class ClickGUI extends Screen {
         cardW = (gridW - 20 - gap * (columns - 1)) / columns;
         cardH = Math.min(76, Math.max(62, (panelH - 168) / 4));
         rowsVisible = Math.max(1, (gridBottom - (gridY + 34) + gap) / (cardH + gap));
-        settingsListY = gridY + 50;
+        settingsListY = gridY + 78;
     }
 
     private void fillRound(DrawContext c, int x, int y, int w, int h, int color, int radius) {
@@ -249,8 +250,27 @@ public class ClickGUI extends Screen {
         String[] topTabs = {"Modules", "Config", "Friends", "HUD"};
         for (String tab : topTabs) {
             int tabWidth = textRenderer.getWidth(tab) + 28;
-            drawTab(c, tab, topX, topY, tab.equals("Modules"));
+            drawTab(c, tab, topX, topY, tab.equals(activeTopTab));
             topX += textRenderer.getWidth(tab) + 31;
+        }
+
+        if (!activeTopTab.equals("Modules")) {
+            fillRound(c, panelX + 20, groupY + 38, panelW - 40, panelH - 122, BAR, 13);
+            String pageTitle = activeTopTab.toUpperCase(Locale.ROOT);
+            c.drawTextWithShadow(textRenderer, pageTitle, panelX + 38, groupY + 56, TEXT);
+            if (activeTopTab.equals("Config")) {
+                c.drawTextWithShadow(textRenderer, "Cấu hình module và phím tắt được tự động lưu.", panelX + 38, groupY + 82, MUTED);
+                c.drawTextWithShadow(textRenderer, "Nhấn nút bên dưới để lưu cấu hình ngay.", panelX + 38, groupY + 98, MUTED);
+                fillRound(c, panelX + 38, groupY + 126, 112, 26, CARD_HOVER, 8);
+                c.drawTextWithShadow(textRenderer, "Lưu cấu hình", panelX + 50, groupY + 135, TEXT);
+            } else if (activeTopTab.equals("Friends")) {
+                c.drawTextWithShadow(textRenderer, "Quản lý bạn bè chưa được triển khai trong bản này.", panelX + 38, groupY + 82, MUTED);
+            } else if (activeTopTab.equals("HUD")) {
+                c.drawTextWithShadow(textRenderer, "Bật hoặc tắt HUD trong Modules > Render.", panelX + 38, groupY + 82, MUTED);
+                c.drawTextWithShadow(textRenderer, "Ví dụ: ArrayListHUD, ArmorHUD và TargetHUD.", panelX + 38, groupY + 98, MUTED);
+            }
+            super.render(c, mouseX, mouseY, delta);
+            return;
         }
 
         int catX = panelX + 20;
@@ -365,6 +385,29 @@ public class ClickGUI extends Screen {
             return true;
         }
         searchFocused = false;
+
+        int topX = panelX + 20;
+        int topY = panelY + 40;
+        String[] topTabs = {"Modules", "Config", "Friends", "HUD"};
+        for (String tab : topTabs) {
+            int w = textRenderer.getWidth(tab) + 28;
+            if (mouseX >= topX && mouseX <= topX + w && mouseY >= topY && mouseY <= topY + 25) {
+                activeTopTab = tab;
+                selected = null;
+                editing = null;
+                binding = null;
+                if (tab.equals("Config")) ClientConfig.save();
+                return true;
+            }
+            topX += textRenderer.getWidth(tab) + 31;
+        }
+
+        if (activeTopTab.equals("Config")
+                && mouseX >= panelX + 38 && mouseX <= panelX + 150
+                && mouseY >= groupY + 126 && mouseY <= groupY + 152) {
+            ClientConfig.save();
+            return true;
+        }
 
         if (mouseY >= groupY && mouseY <= groupY + 25) {
             int x = panelX + 20;
