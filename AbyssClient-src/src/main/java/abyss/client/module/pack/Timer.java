@@ -17,8 +17,6 @@ public class Timer extends Module {
     private final Setting limitHighTimer = addAndReturn(Setting.bool("LimitHighTimer", true));
     private final Setting timerSpeedPct = addAndReturn(Setting.number("TimerSpeedPct", 100, 20, 250, 5));
     private final Setting timerPulseTicks = addAndReturn(Setting.number("TimerPulseTicks", 10, 1, 40, 1));
-    private int pulseCounter;
-    private boolean pulseActive = true;
 
     public Timer() {
         super("Timer", "Timer (EXPLOIT)", Category.EXPLOIT);
@@ -44,7 +42,6 @@ public class Timer extends Module {
     public static float getMultiplier() {
         Timer timer = activeTimer();
         if (timer == null) return 1.0f;
-        if ("Pulse".equals(timer.tickMode.getMode()) && !timer.pulseActive) return 1.0f;
 
         MinecraftClient client = MinecraftClient.getInstance();
         if (timer.pauseInMenu.isEnabled() && client != null && client.currentScreen != null) return 1.0f;
@@ -59,29 +56,7 @@ public class Timer extends Module {
     }
 
     @Override
-    protected void onEnable() {
-        pulseCounter = 0;
-        pulseActive = true;
-    }
-
-    @Override
-    protected void onDisable() {
-        pulseCounter = 0;
-        pulseActive = true;
-    }
-
-    @Override
     public void onTick() {
-        if (!"Pulse".equals(tickMode.getMode())) {
-            pulseCounter = 0;
-            pulseActive = true;
-            return;
-        }
-
-        pulseCounter++;
-        if (pulseCounter >= timerPulseTicks.getValue()) {
-            pulseCounter = 0;
-            pulseActive = !pulseActive;
-        }
+        // Timer is applied by MinecraftClientMixin while the module is enabled.
     }
 }
