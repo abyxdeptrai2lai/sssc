@@ -451,6 +451,8 @@ public class AbyssEspRenderer {
             if (bedEspOn) scanRange = Math.max(scanRange, numberSetting(bedEspModule, "BedRange", 48));
             int chunkRadius = Math.max(1, Math.min(4, (scanRange + 15) / 16));
             BufferBuilder blockLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+            BufferBuilder blockFills = chestEspOn && !boolSetting(chestEspModule, "OutlineOnly", false)
+                ? tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR) : null;
             for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
                 for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
                     WorldChunk chunk = mc.world.getChunk(cx + dx, cz + dz);
@@ -487,6 +489,10 @@ public class AbyssEspRenderer {
                                 float cr = shulker ? 0.75f : (enderChest ? 0.35f : 1.0f);
                                 float cg = shulker ? 0.25f : (enderChest ? 0.15f : 0.82f);
                                 float cb = shulker ? 1.0f : (enderChest ? 0.95f : 0.10f);
+                                if (blockFills != null) {
+                                    addBoxQuads(blockFills, mat, pos.getX(), pos.getY(), pos.getZ(),
+                                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, cr, cg, cb, 0.18f);
+                                }
                                 addBoxLines(blockLines, mat, pos.getX(), pos.getY(), pos.getZ(),
                                     pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, cr, cg, cb, 1.0f);
                                 if (boolSetting(chestEspModule, "Tracers", false)) {
@@ -563,6 +569,9 @@ public class AbyssEspRenderer {
                             "Bed " + (int)Math.sqrt(distance) + "m", 0xFFFF88AA);
                     }
                 }
+            }
+            if (blockFills != null) {
+                try { BufferRenderer.drawWithGlobalProgram(blockFills.end()); } catch (Exception ignored) {}
             }
             try { BufferRenderer.drawWithGlobalProgram(blockLines.end()); } catch (Exception ignored) {}
         }
