@@ -106,7 +106,7 @@ public class AutoEXP extends Module {
         swappedInventorySlot = -1;
         swappedHotbarSlot = -1;
 
-        if (lookDownFeet.isEnabled()) mc.player.setPitch(previousPitch);
+        if (lookDownFeet.isEnabled() && previousSlot >= 0) mc.player.setPitch(previousPitch);
         if (restoreSlot.isEnabled() && autoSwitchBack.isEnabled()
                 && previousSlot >= 0 && previousSlot < 9) {
             mc.player.getInventory().selectedSlot = previousSlot;
