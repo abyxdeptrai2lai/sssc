@@ -7,7 +7,7 @@ import abyss.client.ui.Setting;
 
 public class FastBreak extends Module {
     private final Setting breakSpeed = addAndReturn(Setting.number("BreakSpeed%", 120, 100, 250, 10));
-    private final Setting breakType = addAndReturn(Setting.mode("BreakType", java.util.List.of("SpeedMine", "PacketMine", "Instant"), 0));
+    private final Setting breakType = addAndReturn(Setting.mode("BreakType", java.util.List.of("SpeedMine", "PacketMine", "Instant"), 2));
     private final Setting speedMultiplier = addAndReturn(Setting.number("SpeedMultiplierPct", 135, 100, 250, 5));
     private final Setting removeCooldown = addAndReturn(Setting.bool("RemoveBreakCooldown", true));
     private final Setting crystalSupport = addAndReturn(Setting.bool("CrystalSupport", true));
