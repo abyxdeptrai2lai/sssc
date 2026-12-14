@@ -4,6 +4,8 @@ import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.ui.Setting;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.screen.InventoryScreen;
 import net.minecraft.util.Hand;
 
 public class AutoEat extends Module {
@@ -38,6 +40,7 @@ public class AutoEat extends Module {
     @Override
     public void onTick() {
         if (mc == null || mc.player == null || mc.world == null || mc.interactionManager == null) return;
+        if (mc.currentScreen != null && !eatInInventorySetting.isEnabled()) return;
         if (waitTicks > 0) {
             waitTicks--;
             return;
@@ -86,21 +89,33 @@ public class AutoEat extends Module {
         }
     }
 
+    private boolean isRawFood(net.minecraft.item.Item item) {
+        return item == Items.BEEF || item == Items.PORKCHOP || item == Items.CHICKEN
+            || item == Items.MUTTON || item == Items.RABBIT || item == Items.COD
+            || item == Items.SALMON || item == Items.POTATO;
+    }
+
     private int findBestFoodSlot() {
         if (mc == null || mc.player == null) return -1;
         int bestSlot = -1;
         int bestNutrition = -1;
+        boolean preferGapples = getSetting("PreferGapples") != null && getSetting("PreferGapples").isEnabled()
+            && mc.player.getHealth() <= healthThresholdSetting.getValue();
         for (int i = 0; i < 9; i++) {
             ItemStack st = mc.player.getInventory().getStack(i);
             if (st.isEmpty()) continue;
             var foodComp = st.get(net.minecraft.component.DataComponentTypes.FOOD);
             if (foodComp == null) continue;
-            if (avoidPoisonFoodSetting.isEnabled() && !foodComp.effects().isEmpty()) {
-                continue;
-            }
+            if ((avoidPoisonFoodSetting.isEnabled() || getSetting("IgnorePoison") != null && getSetting("IgnorePoison").isEnabled())
+                    && !foodComp.effects().isEmpty()) continue;
+            if (avoidRawFoodSetting.isEnabled() && isRawFood(st.getItem())) continue;
             int nutrition = foodComp.nutrition();
-            if (nutrition > bestNutrition) {
-                bestNutrition = nutrition;
+            int score = nutrition;
+            if (preferGapples && (st.isOf(Items.GOLDEN_APPLE) || st.isOf(Items.ENCHANTED_GOLDEN_APPLE))) {
+                score += 100;
+            }
+            if (score > bestNutrition) {
+                bestNutrition = score;
                 bestSlot = i;
             }
         }
