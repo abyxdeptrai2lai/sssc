@@ -43,6 +43,7 @@ public class Xray extends Module {
     private long lastScanMs;
     private BlockPos lastOrigin;
     private net.minecraft.world.World lastWorld;
+    private net.minecraft.world.World lastWorld;
     private boolean scanActive;
     private boolean scanRequested = true;
     private int minX, maxX, minY, maxY, minZ, maxZ;
@@ -181,6 +182,7 @@ public class Xray extends Module {
         scanResults.clear();
         foundOres.clear();
         lastOrigin = null;
+        lastWorld = null;
         refreshChunkMeshes();
     }
 
@@ -191,21 +193,42 @@ public class Xray extends Module {
         scanResults.clear();
         foundOres.clear();
         lastOrigin = null;
+        lastWorld = null;
         refreshChunkMeshes();
     }
 
     @Override
     public void onTick() {
         if (!isEnabled()) return;
+
+        Map<String, Boolean> previousOptions = new LinkedHashMap<>(options);
         syncFieldsFromSettings();
         syncFromFields();
+        if (!options.equals(previousOptions)) {
+            scanRequested = true;
+            scanActive = false;
+            scanResults.clear();
+            foundOres.clear();
+            refreshChunkMeshes();
+        }
 
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || mc.world == null) {
             scanActive = false;
+            scanResults.clear();
             foundOres.clear();
             lastOrigin = null;
+            lastWorld = null;
             return;
+        }
+
+        if (lastWorld != mc.world) {
+            lastWorld = mc.world;
+            scanActive = false;
+            scanResults.clear();
+            foundOres.clear();
+            lastOrigin = null;
+            scanRequested = true;
         }
 
         BlockPos current = mc.player.getBlockPos();
