@@ -130,6 +130,7 @@ public final class AbyssModuleRuntime {
                     case "AutoSword" -> autoSword(mc, module);
                     case "AutoAxe" -> autoAxe(mc, module);
                     case "AutoBow" -> autoBow(mc, module);
+                    case "FastBow" -> fastBow(mc, module);
                     case "BowSpam" -> bowSpam(mc, module);
                     case "AutoClicker" -> autoClicker(mc, module);
                     case "CriticalHits" -> criticalHits(mc, module);
@@ -795,6 +796,18 @@ public final class AbyssModuleRuntime {
         float pitch = (float)-Math.toDegrees(Math.atan2(diff.y, horizontal));
         mc.player.setYaw(mc.player.getYaw() + clamp(RotationUtils.wrapDegrees(yaw - mc.player.getYaw()), -3.0f, 3.0f));
         mc.player.setPitch(mc.player.getPitch() + clamp(RotationUtils.wrapDegrees(pitch - mc.player.getPitch()), -2.0f, 2.0f));
+    }
+
+    private static void fastBow(MinecraftClient mc, Module m) {
+        if (mc.interactionManager == null || mc.currentScreen != null
+                || !mc.player.isUsingItem()
+                || !(mc.player.getActiveItem().getItem() instanceof BowItem)) return;
+        if (settingBool(m, "OnlyOnGround", true) && !mc.player.isOnGround()) return;
+        int boost = Math.max(1, Math.min(5, settingNumber(m, "ChargeBoost", 2)));
+        int requiredTicks = Math.max(4, 20 / boost);
+        if (mc.player.getItemUseTime() < requiredTicks) return;
+        mc.interactionManager.stopUsingItem(mc.player);
+        if (mc.options != null) mc.options.useKey.setPressed(false);
     }
 
     private static void bowSpam(MinecraftClient mc, Module m) {
