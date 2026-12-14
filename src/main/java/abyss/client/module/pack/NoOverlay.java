@@ -9,6 +9,8 @@ public class NoOverlay extends Module {
     public static boolean isActive() { return instance != null && instance.isEnabled(); }
     public static boolean hideFire() { return isActive() && boolSetting("NoFireOverlay", true); }
     public static boolean hideWater() { return isActive() && boolSetting("NoWaterOverlay", true); }
+    public static boolean hidePumpkin() { return isActive() && boolSetting("NoPumpkinOverlay", true); }
+    public static boolean hideHurtCam() { return isActive() && boolSetting("NoHurtCam", true); }
     private static boolean boolSetting(String name, boolean fallback) {
         Setting setting = instance == null ? null : instance.getSetting(name);
         return setting == null ? fallback : setting.isEnabled();
