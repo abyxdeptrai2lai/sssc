@@ -27,7 +27,7 @@ public class ElytraFly extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null || !mc.player.isGliding()) return;
+        if (mc.player == null || mc.world == null || !mc.player.isFallFlying()) return;
 
         float yaw = mc.player.getYaw() * 0.017453292F;
         double forward = (mc.options.forwardKey.isPressed() ? 1.0 : 0.0)
