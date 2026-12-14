@@ -23,7 +23,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 public class AutoStart extends Module {
-    private final Setting autoCraftGearSetting = addAndReturn(Setting.bool("AutoCraftGear", true));
     private final Setting combineXraySetting = addAndReturn(Setting.bool("CombineXray", true));
     private final Setting fightMobsSetting = addAndReturn(Setting.bool("FightMobs", true));
     private final Setting autoEquipToolSetting = addAndReturn(Setting.bool("AutoEquipTool", true));
