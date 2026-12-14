@@ -7,6 +7,12 @@ import abyss.client.ui.Setting;
 public class NoOverlay extends Module {
     private static NoOverlay instance;
     public static boolean isActive() { return instance != null && instance.isEnabled(); }
+    public static boolean hideFire() { return isActive() && boolSetting("NoFireOverlay", true); }
+    public static boolean hideWater() { return isActive() && boolSetting("NoWaterOverlay", true); }
+    private static boolean boolSetting(String name, boolean fallback) {
+        Setting setting = instance == null ? null : instance.getSetting(name);
+        return setting == null ? fallback : setting.isEnabled();
+    }
     private final Setting s0 = addAndReturn(Setting.bool("NoFireOverlay", true));
     private final Setting s1 = addAndReturn(Setting.bool("NoWaterOverlay", true));
     private final Setting s2 = addAndReturn(Setting.bool("NoBlindness", true));
@@ -28,6 +34,12 @@ public class NoOverlay extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) return;
+        if (!isEnabled() || mc.player == null || mc.world == null) return;
+        if (boolSetting("NoBlindness", true)) {
+            mc.player.removeStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS);
+        }
+        if (boolSetting("NoNausea", true)) {
+            mc.player.removeStatusEffect(net.minecraft.entity.effect.StatusEffects.NAUSEA);
+        }
     }
 }
