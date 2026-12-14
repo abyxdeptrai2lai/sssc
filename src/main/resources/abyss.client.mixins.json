@@ -3,12 +3,11 @@
   "minVersion": "0.8",
   "package": "abyss.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
+  "mixins": [],
+  "client": [
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
-    "ClientPlayerEntityMixin"
-  ],
-  "client": [
+    "ClientPlayerEntityMixin",
     "AbyssHudMixin",
     "XrayWorldRenderMixin",
     "BlockRenderManagerMixin",
