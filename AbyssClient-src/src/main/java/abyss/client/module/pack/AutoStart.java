@@ -35,6 +35,12 @@ public class AutoStart extends Module {
     private BlockPos currentTarget = null;
     private int scanCooldown = 0;
     private int attackCooldown = 0;
+    private boolean previousForwardPressed;
+    private int previousSelectedSlot = -1;
+    private float previousYaw;
+    private float previousPitch;
+    private boolean capturedPlayerState;
+    private boolean enabledXrayByAutoStart;
 
     public AutoStart() {
         super("AutoStart", "Chops wood, mines stone, hunts ores with Xray, and fights nearby hostile mobs", Category.SURVIVAL);
@@ -51,6 +57,14 @@ public class AutoStart extends Module {
         currentTarget = null;
         scanCooldown = 0;
         attackCooldown = 0;
+        enabledXrayByAutoStart = false;
+        capturedPlayerState = mc != null && mc.player != null && mc.options != null;
+        if (capturedPlayerState) {
+            previousForwardPressed = mc.options.forwardKey.isPressed();
+            previousSelectedSlot = mc.player.getInventory().selectedSlot;
+            previousYaw = mc.player.getYaw();
+            previousPitch = mc.player.getPitch();
+        }
         if (combineXraySetting.isEnabled()) {
             ensureXrayEnabled();
         }
@@ -59,9 +73,27 @@ public class AutoStart extends Module {
     @Override
     protected void onDisable() {
         currentTarget = null;
-        if (mc != null && mc.options != null) {
-            mc.options.forwardKey.setPressed(false);
+        if (mc != null && mc.options != null && capturedPlayerState) {
+            mc.options.forwardKey.setPressed(previousForwardPressed);
         }
+        if (mc != null && mc.player != null && capturedPlayerState) {
+            if (previousSelectedSlot >= 0 && previousSelectedSlot < 9) {
+                mc.player.getInventory().selectedSlot = previousSelectedSlot;
+            }
+            mc.player.setYaw(previousYaw);
+            mc.player.setPitch(previousPitch);
+        }
+        if (enabledXrayByAutoStart) {
+            for (Module m : ModuleManager.getInstance().getModules()) {
+                if (m instanceof Xray xray && xray.isEnabled()) {
+                    xray.toggle();
+                    break;
+                }
+            }
+        }
+        enabledXrayByAutoStart = false;
+        capturedPlayerState = false;
+        previousSelectedSlot = -1;
         if (mc != null && mc.interactionManager != null) {
             mc.interactionManager.cancelBlockBreaking();
         }
@@ -71,6 +103,7 @@ public class AutoStart extends Module {
         for (Module m : ModuleManager.getInstance().getModules()) {
             if (m instanceof Xray xray && !xray.isEnabled()) {
                 xray.toggle();
+                enabledXrayByAutoStart = true;
                 break;
             }
         }
