@@ -11,6 +11,8 @@
     "EntityHitboxExpandMixin",
     "AbyssHudMixin",
     "ChatHudMixin",
+    "SoundSystemMixin",
+    "NoSwingClientMixin",
     "XrayWorldRenderMixin",
     "BlockRenderManagerMixin",
     "ZoomFovMixin",
