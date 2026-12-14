@@ -1,6 +1,6 @@
 package abyss.client.mixin;
 
-import abyss.client.modules.impl.TimeChanger;
+import abyss.client.module.pack.TimeChanger;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,7 +12,7 @@ public class WorldMixin {
     @Inject(method = "getTimeOfDay", at = @At("RETURN"), cancellable = true, require = 0)
     private void abyss$getTimeOfDay(CallbackInfoReturnable<Long> cir) {
         if (TimeChanger.isActive()) {
-            cir.setReturnValue(6000L);
+            cir.setReturnValue(TimeChanger.getClientTime());
         }
     }
 }
