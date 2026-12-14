@@ -14,6 +14,8 @@ public class FPSBoost extends Module {
     private Boolean previousEntityShadows;
     private ParticlesMode lastAppliedParticles;
     private Boolean lastAppliedEntityShadows;
+    private boolean particlesChangedExternally;
+    private boolean shadowsChangedExternally;
 
     public FPSBoost() {
         super("FPSBoost", "Reduces particle rendering and entity shadows while enabled", Category.MISC);
@@ -32,6 +34,8 @@ public class FPSBoost extends Module {
         previousEntityShadows = mc.options.getEntityShadows().getValue();
         lastAppliedParticles = null;
         lastAppliedEntityShadows = null;
+        particlesChangedExternally = false;
+        shadowsChangedExternally = false;
         applyOptions();
     }
 
@@ -51,41 +55,46 @@ public class FPSBoost extends Module {
             ? ParticlesMode.MINIMAL
             : reduceParticles.isEnabled() ? ParticlesMode.DECREASED : null;
 
-        if (desiredParticles != null) {
+        if (desiredParticles == null) {
+            restoreParticlesIfOwned();
+            particlesChangedExternally = false;
+        } else if (!particlesChangedExternally) {
             if (lastAppliedParticles == null || currentParticles == lastAppliedParticles) {
                 mc.options.getParticles().setValue(desiredParticles);
                 lastAppliedParticles = desiredParticles;
             } else {
-                // The player or another mod changed this option; do not take it over.
+                previousParticles = currentParticles;
                 lastAppliedParticles = null;
+                particlesChangedExternally = true;
             }
-        } else {
-            restoreParticlesIfOwned();
         }
 
         boolean currentShadows = mc.options.getEntityShadows().getValue();
-        if (disableEntityShadows.isEnabled()) {
+        if (!disableEntityShadows.isEnabled()) {
+            restoreShadowsIfOwned();
+            shadowsChangedExternally = false;
+        } else if (!shadowsChangedExternally) {
             if (lastAppliedEntityShadows == null || currentShadows == lastAppliedEntityShadows) {
                 mc.options.getEntityShadows().setValue(false);
                 lastAppliedEntityShadows = false;
             } else {
+                previousEntityShadows = currentShadows;
                 lastAppliedEntityShadows = null;
+                shadowsChangedExternally = true;
             }
-        } else {
-            restoreShadowsIfOwned();
         }
     }
 
     private void restoreParticlesIfOwned() {
-        if (lastAppliedParticles != null && mc.options.getParticles().getValue() == lastAppliedParticles
-            && previousParticles != null) {
+        if (!particlesChangedExternally && lastAppliedParticles != null
+            && mc.options.getParticles().getValue() == lastAppliedParticles && previousParticles != null) {
             mc.options.getParticles().setValue(previousParticles);
         }
         lastAppliedParticles = null;
     }
 
     private void restoreShadowsIfOwned() {
-        if (lastAppliedEntityShadows != null
+        if (!shadowsChangedExternally && lastAppliedEntityShadows != null
             && mc.options.getEntityShadows().getValue().equals(lastAppliedEntityShadows)
             && previousEntityShadows != null) {
             mc.options.getEntityShadows().setValue(previousEntityShadows);
@@ -103,5 +112,7 @@ public class FPSBoost extends Module {
         previousEntityShadows = null;
         lastAppliedParticles = null;
         lastAppliedEntityShadows = null;
+        particlesChangedExternally = false;
+        shadowsChangedExternally = false;
     }
 }
