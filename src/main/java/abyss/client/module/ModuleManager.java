@@ -9,6 +9,10 @@ public final class ModuleManager {
     private final List<Module> modules = new ArrayList<>();
 
     private ModuleManager() {
+        modules.add(new KillAura());
+        modules.add(new AutoCrystal());
+        modules.add(new CrystalAura());
+        modules.add(new AnchorAura());
         modules.add(new KeyPearl());
         modules.add(new Zoom());
         modules.add(new Freecam());
@@ -19,6 +23,7 @@ public final class ModuleManager {
         modules.add(new FPSBoost());
         modules.add(new NoSlow());
         modules.add(new AntiBlindness());
+        modules.add(new Reach());
     }
 
     public static ModuleManager getInstance() { return INSTANCE; }
