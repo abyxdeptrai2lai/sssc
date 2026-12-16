@@ -12,7 +12,8 @@
     "KeyboardHandler",
     "MinecraftClientMixin",
     "CameraMixin",
-    "ClientTickMixin"
+    "ClientTickMixin",
+    "FastPlaceMixin"
   ],
   "injectors": {
     "defaultRequire": 1
