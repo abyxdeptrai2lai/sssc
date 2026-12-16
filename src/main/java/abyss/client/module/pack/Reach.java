@@ -53,8 +53,8 @@ public class Reach extends Module {
         if (trackedPlayer != mc.player || !captured) {
             restoreReach();
             trackedPlayer = mc.player;
-            EntityAttributeInstance entity = trackedPlayer.getAttributeInstance(EntityAttributes.PLAYER_ENTITY_INTERACTION_RANGE);
-            EntityAttributeInstance block = trackedPlayer.getAttributeInstance(EntityAttributes.PLAYER_BLOCK_INTERACTION_RANGE);
+            EntityAttributeInstance entity = trackedPlayer.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+            EntityAttributeInstance block = trackedPlayer.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
             if (entity == null || block == null) {
                 trackedPlayer = null;
                 return;
@@ -64,8 +64,8 @@ public class Reach extends Module {
             captured = true;
         }
 
-        EntityAttributeInstance entity = trackedPlayer.getAttributeInstance(EntityAttributes.PLAYER_ENTITY_INTERACTION_RANGE);
-        EntityAttributeInstance block = trackedPlayer.getAttributeInstance(EntityAttributes.PLAYER_BLOCK_INTERACTION_RANGE);
+        EntityAttributeInstance entity = trackedPlayer.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+        EntityAttributeInstance block = trackedPlayer.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
         if (entity == null || block == null) return;
 
         double newEntityRange = originalEntityRange * (entityReachPct.getValue() / 100.0) + extraReach.getValue();
@@ -81,8 +81,8 @@ public class Reach extends Module {
                 restoreServerReach();
                 trackedServerPlayer = serverPlayer;
                 if (serverPlayer != null) {
-                    EntityAttributeInstance serverEntity = serverPlayer.getAttributeInstance(EntityAttributes.PLAYER_ENTITY_INTERACTION_RANGE);
-                    EntityAttributeInstance serverBlock = serverPlayer.getAttributeInstance(EntityAttributes.PLAYER_BLOCK_INTERACTION_RANGE);
+                    EntityAttributeInstance serverEntity = serverPlayer.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+                    EntityAttributeInstance serverBlock = serverPlayer.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
                     if (serverEntity != null && serverBlock != null) {
                         originalServerEntityRange = serverEntity.getBaseValue();
                         originalServerBlockRange = serverBlock.getBaseValue();
@@ -92,8 +92,8 @@ public class Reach extends Module {
                 }
             }
             if (trackedServerPlayer != null) {
-                EntityAttributeInstance serverEntity = trackedServerPlayer.getAttributeInstance(EntityAttributes.PLAYER_ENTITY_INTERACTION_RANGE);
-                EntityAttributeInstance serverBlock = trackedServerPlayer.getAttributeInstance(EntityAttributes.PLAYER_BLOCK_INTERACTION_RANGE);
+                EntityAttributeInstance serverEntity = trackedServerPlayer.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+                EntityAttributeInstance serverBlock = trackedServerPlayer.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
                 if (serverEntity != null) serverEntity.setBaseValue(newEntityRange);
                 if (serverBlock != null) serverBlock.setBaseValue(newBlockRange);
             }
@@ -104,8 +104,8 @@ public class Reach extends Module {
 
     private void restoreReach() {
         if (captured && trackedPlayer != null) {
-            EntityAttributeInstance entity = trackedPlayer.getAttributeInstance(EntityAttributes.PLAYER_ENTITY_INTERACTION_RANGE);
-            EntityAttributeInstance block = trackedPlayer.getAttributeInstance(EntityAttributes.PLAYER_BLOCK_INTERACTION_RANGE);
+            EntityAttributeInstance entity = trackedPlayer.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+            EntityAttributeInstance block = trackedPlayer.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
             if (entity != null) entity.setBaseValue(originalEntityRange);
             if (block != null) block.setBaseValue(originalBlockRange);
         }
@@ -116,8 +116,8 @@ public class Reach extends Module {
 
     private void restoreServerReach() {
         if (trackedServerPlayer == null) return;
-        EntityAttributeInstance entity = trackedServerPlayer.getAttributeInstance(EntityAttributes.PLAYER_ENTITY_INTERACTION_RANGE);
-        EntityAttributeInstance block = trackedServerPlayer.getAttributeInstance(EntityAttributes.PLAYER_BLOCK_INTERACTION_RANGE);
+        EntityAttributeInstance entity = trackedServerPlayer.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+        EntityAttributeInstance block = trackedServerPlayer.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
         if (entity != null) entity.setBaseValue(originalServerEntityRange);
         if (block != null) block.setBaseValue(originalServerBlockRange);
         trackedServerPlayer = null;
