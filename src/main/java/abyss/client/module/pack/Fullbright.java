@@ -14,10 +14,17 @@ public class Fullbright extends Module {
 
     private boolean gammaSaved;
     private double previousGamma;
+    private boolean hadNightVisionBeforeEnable;
 
     public Fullbright() {
         super("Fullbright", "Makes dark caves and night clearly visible", Category.ESP);
         setVietnamese("Sáng toàn màn hình", "Soi sáng hang động và ban đêm rõ ràng");
+    }
+
+    @Override
+    protected void onEnable() {
+        hadNightVisionBeforeEnable = mc != null && mc.player != null
+            && mc.player.hasStatusEffect(StatusEffects.NIGHT_VISION);
     }
 
     private Setting addAndReturn(Setting s) {
@@ -61,8 +68,9 @@ public class Fullbright extends Module {
     @Override
     protected void onDisable() {
         restoreGamma();
-        if (mc != null && mc.player != null) {
+        if (mc != null && mc.player != null && !hadNightVisionBeforeEnable) {
             mc.player.removeStatusEffect(StatusEffects.NIGHT_VISION);
         }
+        hadNightVisionBeforeEnable = false;
     }
 }
