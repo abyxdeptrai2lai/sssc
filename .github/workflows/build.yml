@@ -20,9 +20,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Build
         run: ./gradlew --no-daemon clean build
-      - name: Upload JAR
+      - name: Upload JARs
         uses: actions/upload-artifact@v4
         with:
           name: abyss-x-thunder-1.21.11
-          path: build/libs/*-remapped.jar
+          path: build/libs/*.jar
           if-no-files-found: error
