@@ -9,6 +9,8 @@ public class Flight extends Module {
     public double verticalSpeed = 0.65;
     public boolean antiDrift = true;
     private boolean previousNoGravity;
+    private boolean previousAllowFlying;
+    private boolean previousFlying;
 
     public Flight() {
         super("Flight", "Smooth flight with speed and anti-drift options", Category.MISC);
@@ -19,6 +21,8 @@ public class Flight extends Module {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc != null && mc.player != null) {
             previousNoGravity = mc.player.hasNoGravity();
+            previousAllowFlying = mc.player.getAbilities().allowFlying;
+            previousFlying = mc.player.getAbilities().flying;
             mc.player.setNoGravity(true);
             mc.player.fallDistance = 0.0f;
         }
@@ -30,10 +34,8 @@ public class Flight extends Module {
         if (mc != null && mc.player != null) {
             mc.player.setNoGravity(previousNoGravity);
             mc.player.fallDistance = 0.0f;
-            if (!mc.player.getAbilities().creativeMode) {
-                mc.player.getAbilities().flying = false;
-                mc.player.getAbilities().allowFlying = false;
-            }
+            mc.player.getAbilities().allowFlying = previousAllowFlying;
+            mc.player.getAbilities().flying = previousFlying;
         }
     }
 
