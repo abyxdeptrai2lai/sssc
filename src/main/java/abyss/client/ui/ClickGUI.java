@@ -12,6 +12,9 @@ import java.util.Locale;
 import java.util.Set;
 import java.nio.file.Path;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
@@ -318,7 +321,7 @@ public class ClickGUI extends Screen {
 
             c.drawTextWithShadow(textRenderer, module.getName(), x + 10, y + cardH - 23, enabled ? TEXT : MUTED);
             String key = module.getKey() > 0
-                ? InputUtil.fromKeyCode(module.getKey(), 0).getLocalizedText().getString() : "NONE";
+                ? InputUtil.fromKeyCode(new KeyInput(module.getKey(), 0, 0)).getLocalizedText().getString() : "NONE";
             if (!key.isEmpty()) c.drawTextWithShadow(textRenderer, key, x + 10, y + cardH - 11, MUTED);
             c.drawTextWithShadow(textRenderer, "☆", x + cardW - 18, y + cardH - 23, MUTED);
         }
@@ -411,7 +414,10 @@ public class ClickGUI extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.buttonInfo().button();
         layout();
         if (mouseX >= searchX && mouseX <= searchX + searchW && mouseY >= searchY && mouseY <= searchY + 28) {
             searchFocused = true;
@@ -517,11 +523,13 @@ public class ClickGUI extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyInput input) {
+        int keyCode = input.key();
+        int modifiers = input.modifiers();
         if (binding != null) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 binding.setKey(-1);
@@ -568,7 +576,7 @@ public class ClickGUI extends Screen {
                 listDirty = true;
                 return true;
             }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            return super.keyPressed(input);
         }
 
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) { close(); return true; }
@@ -576,7 +584,10 @@ public class ClickGUI extends Screen {
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharInput input) {
+        String typed = input.asString();
+        if (typed.isEmpty()) return false;
+        char chr = typed.charAt(0);
         if (editing != null) {
             if (Character.isDigit(chr) && numberBuffer.length() < 12) numberBuffer += chr;
             else if ((chr == '.' || chr == ',') && !numberBuffer.contains(".") && !numberBuffer.contains(",")) numberBuffer += chr;
@@ -588,26 +599,28 @@ public class ClickGUI extends Screen {
             listDirty = true;
             return true;
         }
-        return super.charTyped(chr, modifiers);
+        return super.charTyped(input);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+        double mouseX = click.x();
+        int button = click.buttonInfo().button();
         if (draggingSlider != null && button == 0) {
             updateFastBreakSlider(draggingSlider, mouseX);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(click, deltaX, deltaY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(Click click) {
         if (draggingSlider != null) {
             draggingSlider = null;
             ClientConfig.save();
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(click);
     }
 
     @Override
