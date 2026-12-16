@@ -87,7 +87,7 @@ public KillAura() {
     private boolean isWeaponAllowed(ItemStack held) {
         if (held == null || held.isEmpty()) return false;
         if (onlySwordSetting.isEnabled()) return held.isIn(ItemTags.SWORDS);
-        if (onlyWeaponSetting.isEnabled()) return held.getItem() instanceof SwordItem || held.getItem() instanceof AxeItem;
+        if (onlyWeaponSetting.isEnabled()) return held.isIn(ItemTags.SWORDS) || held.getItem() instanceof AxeItem;
         return true;
     }
 
