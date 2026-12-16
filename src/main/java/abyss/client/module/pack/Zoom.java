@@ -40,7 +40,7 @@ public class Zoom extends Module {
     }
 
     public boolean isZoomActive() {
-        if (mc == null || mc.player == null || mc.currentScreen != null || mc.getWindow() == null) {
+        if (!isEnabled() || mc == null || mc.player == null || mc.currentScreen != null || mc.getWindow() == null) {
             return false;
         }
         long handle = mc.getWindow().getHandle();
