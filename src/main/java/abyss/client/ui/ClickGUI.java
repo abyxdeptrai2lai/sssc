@@ -580,7 +580,7 @@ public class ClickGUI extends Screen {
         }
 
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) { close(); return true; }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
