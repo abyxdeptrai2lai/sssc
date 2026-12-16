@@ -2,7 +2,6 @@ package abyss.client.mixin;
 
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
-import abyss.client.util.AbyssModuleRuntime;
 import net.minecraft.client.MinecraftClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,23 +13,15 @@ public class ClientTickMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void abyss$onClientTick(CallbackInfo ci) {
         MinecraftClient mc = (MinecraftClient) (Object) this;
-        if (mc.player == null || mc.world == null) {
-            try { AbyssModuleRuntime.tickDisconnected(mc); } catch (Throwable ignored) {}
-            return;
-        }
+        if (mc.player == null || mc.world == null) return;
 
-        for (Module mod : ModuleManager.getInstance().getModules()) {
-            if (mod == null || !mod.isEnabled()) continue;
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            if (module == null || !module.isEnabled()) continue;
             try {
-                mod.onTick();
+                module.onTick();
             } catch (Throwable ignored) {
-                // One broken module must not prevent the remaining modules from ticking.
+                // Keep one module failure from stopping the client tick.
             }
-        }
-        try {
-            AbyssModuleRuntime.tick();
-        } catch (Throwable ignored) {
-            // Keep the client tick alive if an optional module hook fails.
         }
     }
 }

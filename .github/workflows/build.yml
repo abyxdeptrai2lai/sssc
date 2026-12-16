@@ -1,4 +1,4 @@
-name: Build Abyss Client
+name: Build Abyss Client 1.21.11
 
 on:
   push:
@@ -18,16 +18,11 @@ jobs:
           java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Generate Gradle wrapper if missing
-        run: |
-          if [ ! -f gradlew ]; then
-            gradle wrapper --gradle-version 8.10.2
-          fi
-          chmod +x ./gradlew
       - name: Build
         run: ./gradlew --no-daemon clean build
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: abyss-client-1.21.1
-          path: build/libs/*.jar
+          name: abyss-x-thunder-1.21.11
+          path: build/libs/*-remapped.jar
+          if-no-files-found: error
