@@ -9,7 +9,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.AxeItem;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.SwordItem;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -86,7 +86,7 @@ public KillAura() {
 
     private boolean isWeaponAllowed(ItemStack held) {
         if (held == null || held.isEmpty()) return false;
-        if (onlySwordSetting.isEnabled()) return held.getItem() instanceof SwordItem;
+        if (onlySwordSetting.isEnabled()) return held.isIn(ItemTags.SWORDS);
         if (onlyWeaponSetting.isEnabled()) return held.getItem() instanceof SwordItem || held.getItem() instanceof AxeItem;
         return true;
     }
