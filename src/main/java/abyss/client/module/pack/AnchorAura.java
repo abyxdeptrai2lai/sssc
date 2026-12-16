@@ -87,7 +87,7 @@ public AnchorAura() {
             if (mc.player.squaredDistanceTo(Vec3d.ofCenter(aimed)) > r * r) return;
 
             if (mc.world.getBlockState(aimed).isOf(Blocks.RESPAWN_ANCHOR)) {
-                int prevSlot = mc.player.getInventory().selectedSlot;
+                int prevSlot = mc.player.getInventory().getSelectedSlot();
                 if (autoGlowstoneSetting.isEnabled() && selectHotbar(Items.GLOWSTONE)) {
                     BlockHitResult chargeHit = new BlockHitResult(Vec3d.ofCenter(aimed), Direction.UP, aimed, false);
                     mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, chargeHit);
@@ -99,7 +99,7 @@ public AnchorAura() {
                     mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, explodeHit);
                     if (swingSetting.isEnabled()) mc.player.swingHand(Hand.MAIN_HAND);
                 }
-                mc.player.getInventory().selectedSlot = prevSlot;
+                mc.player.getInventory().setSelectedSlot(prevSlot);
                 return;
             }
             mc.interactionManager.interactBlock(mc.player, anchorHand, bhr);
@@ -112,7 +112,7 @@ public AnchorAura() {
         if (mc.player.getOffHandStack().isOf(item)) return true;
         for (int i = 0; i < 9; i++) {
             if (mc.player.getInventory().getStack(i).isOf(item)) {
-                mc.player.getInventory().selectedSlot = i;
+                mc.player.getInventory().setSelectedSlot(i);
                 return true;
             }
         }
@@ -123,7 +123,7 @@ public AnchorAura() {
         if (mc.player == null) return;
         for (int i = 0; i < 9; i++) {
             if (!mc.player.getInventory().getStack(i).isOf(Items.GLOWSTONE)) {
-                mc.player.getInventory().selectedSlot = i;
+                mc.player.getInventory().setSelectedSlot(i);
                 return;
             }
         }
