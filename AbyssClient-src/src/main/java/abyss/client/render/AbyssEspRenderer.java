@@ -61,7 +61,7 @@ public class AbyssEspRenderer {
 
         Camera camera = mc.gameRenderer.getCamera();
         if (camera == null) return;
-        Vec3d camPos = camera.getPos();
+        Vec3d camPos = camera.getCameraPos();
 
         MatrixStack matrices = new MatrixStack();
         matrices.loadIdentity();
