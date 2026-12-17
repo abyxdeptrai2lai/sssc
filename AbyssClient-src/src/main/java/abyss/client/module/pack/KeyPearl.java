@@ -47,7 +47,7 @@ public class KeyPearl extends Module {
         long now = System.currentTimeMillis();
         if (now - lastThrowTime < pearlCooldownMsSetting.getValue()) return;
 
-        int prevSlot = mc.player.getInventory().selectedSlot;
+        int prevSlot = mc.player.getInventory().getSelectedSlot();
         int pearlHotbar = -1;
         for (int i = 0; i < 9; i++) {
             if (mc.player.getInventory().getStack(i).isOf(Items.ENDER_PEARL)) {
@@ -73,7 +73,7 @@ public class KeyPearl extends Module {
             mc.player.setPitch(88.0f);
         }
 
-        mc.player.getInventory().selectedSlot = pearlHotbar;
+        mc.player.getInventory().getSelectedSlot() = pearlHotbar;
         mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
         mc.player.swingHand(Hand.MAIN_HAND);
         lastThrowTime = now;
@@ -82,7 +82,7 @@ public class KeyPearl extends Module {
             mc.player.setPitch(prevPitch);
         }
         if (returnSlotSetting.isEnabled()) {
-            mc.player.getInventory().selectedSlot = prevSlot;
+            mc.player.getInventory().getSelectedSlot() = prevSlot;
         }
     }
 }
