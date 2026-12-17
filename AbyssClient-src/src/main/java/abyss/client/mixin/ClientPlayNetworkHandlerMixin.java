@@ -1,5 +1,6 @@
 package abyss.client.mixin;
 
+import abyss.client.module.pack.AntiCrashV2;
 import abyss.client.modules.impl.PingSpoof;
 import abyss.client.modules.impl.Velocity;
 import java.util.concurrent.Executors;
@@ -9,6 +10,8 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
+import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,6 +24,28 @@ public class ClientPlayNetworkHandlerMixin {
         t.setDaemon(true);
         return t;
     });
+
+    @Inject(method = "onParticle", at = @At("HEAD"), cancellable = true, require = 0)
+    private void abyss$onParticle(ParticleS2CPacket packet, CallbackInfo ci) {
+        if (!AntiCrashV2.isActive()) return;
+        ParticleS2CPacketAccessor data = (ParticleS2CPacketAccessor) packet;
+        if (AntiCrashV2.isInvalidParticle(
+                data.abyss$getX(), data.abyss$getY(), data.abyss$getZ(),
+                packet.getOffsetX(), packet.getOffsetY(), packet.getOffsetZ(),
+                packet.getSpeed(), packet.getCount())) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "onExplosion", at = @At("HEAD"), cancellable = true, require = 0)
+    private void abyss$onExplosion(ExplosionS2CPacket packet, CallbackInfo ci) {
+        if (!AntiCrashV2.isActive()) return;
+        var center = packet.center();
+        if (AntiCrashV2.isInvalidExplosion(
+                center.x, center.y, center.z, packet.radius(), packet.blockCount())) {
+            ci.cancel();
+        }
+    }
 
     @Inject(method = "onEntityVelocityUpdate", at = @At("HEAD"), cancellable = true, require = 0)
     private void abyss$onEntityVelocityUpdate(EntityVelocityUpdateS2CPacket packet, CallbackInfo ci) {
