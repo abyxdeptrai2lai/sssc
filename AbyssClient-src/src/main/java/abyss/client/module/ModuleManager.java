@@ -29,6 +29,7 @@ public class ModuleManager {
         modules.add(new SelfTrap());
         modules.add(new AutoTrap());
         modules.add(new HoleFiller());
+        modules.add(new CriticalHitsV2());
         modules.add(new Velocity());
         modules.add(new AimAssist());
         modules.add(new TriggerBot());
