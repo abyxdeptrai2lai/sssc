@@ -29,8 +29,6 @@ public class ModuleManager {
         modules.add(new SelfTrap());
         modules.add(new AutoTrap());
         modules.add(new HoleFiller());
-        modules.add(new CriticalHits());
-        modules.add(new CriticalHitsV2());
         modules.add(new Velocity());
         modules.add(new AimAssist());
         modules.add(new TriggerBot());
@@ -42,8 +40,6 @@ public class ModuleManager {
         modules.add(new AutoAxe());
         modules.add(new OffhandGap());
         modules.add(new FastBow());
-        modules.add(new HitboxExpand());
-        modules.add(new HitboxExpandV2());
         modules.add(new Reach());
         modules.add(new AntiBot());
         modules.add(new TotemPopCount());
