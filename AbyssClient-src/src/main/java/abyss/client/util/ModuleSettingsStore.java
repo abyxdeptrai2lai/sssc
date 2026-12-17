@@ -1,6 +1,7 @@
 package abyss.client.util;
 
 import abyss.client.module.Module;
+import abyss.client.modules.impl.Xray;
 import abyss.client.ui.Setting;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,6 +57,25 @@ public final class ModuleSettingsStore {
                 // Ignore a malformed value and retain this setting's default.
             }
         }
+
+        if (module instanceof Xray xray) {
+            xray.coalOre = getBoolean(prefix + "coalOre", xray.coalOre);
+            xray.ironOre = getBoolean(prefix + "ironOre", xray.ironOre);
+            xray.goldOre = getBoolean(prefix + "goldOre", xray.goldOre);
+            xray.diamondOre = getBoolean(prefix + "diamondOre", xray.diamondOre);
+            xray.emeraldOre = getBoolean(prefix + "emeraldOre", xray.emeraldOre);
+            xray.lapisOre = getBoolean(prefix + "lapisOre", xray.lapisOre);
+            xray.redstoneOre = getBoolean(prefix + "redstoneOre", xray.redstoneOre);
+            xray.copperOre = getBoolean(prefix + "copperOre", xray.copperOre);
+            xray.quartzAndDebris = getBoolean(prefix + "quartzAndDebris", xray.quartzAndDebris);
+            xray.chests = getBoolean(prefix + "chests", xray.chests);
+            xray.spawners = getBoolean(prefix + "spawners", xray.spawners);
+        }
+    }
+
+    private static boolean getBoolean(String key, boolean fallback) {
+        String value = VALUES.getProperty(key);
+        return value == null ? fallback : Boolean.parseBoolean(value);
     }
 
     public static synchronized void save(Module module) {
@@ -70,6 +90,20 @@ public final class ModuleSettingsStore {
                 case NUMBER -> Integer.toString(setting.getValue());
             };
             VALUES.setProperty(prefix + setting.getName(), value);
+        }
+
+        if (module instanceof Xray xray) {
+            VALUES.setProperty(prefix + "coalOre", Boolean.toString(xray.coalOre));
+            VALUES.setProperty(prefix + "ironOre", Boolean.toString(xray.ironOre));
+            VALUES.setProperty(prefix + "goldOre", Boolean.toString(xray.goldOre));
+            VALUES.setProperty(prefix + "diamondOre", Boolean.toString(xray.diamondOre));
+            VALUES.setProperty(prefix + "emeraldOre", Boolean.toString(xray.emeraldOre));
+            VALUES.setProperty(prefix + "lapisOre", Boolean.toString(xray.lapisOre));
+            VALUES.setProperty(prefix + "redstoneOre", Boolean.toString(xray.redstoneOre));
+            VALUES.setProperty(prefix + "copperOre", Boolean.toString(xray.copperOre));
+            VALUES.setProperty(prefix + "quartzAndDebris", Boolean.toString(xray.quartzAndDebris));
+            VALUES.setProperty(prefix + "chests", Boolean.toString(xray.chests));
+            VALUES.setProperty(prefix + "spawners", Boolean.toString(xray.spawners));
         }
 
         Path file = getFile();
