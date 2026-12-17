@@ -37,7 +37,7 @@ public class Tracers extends Module {
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
             VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
 
-            Vec3d camPos = camera.getPos();
+            Vec3d camPos = camera.getCameraPos();
             Vector3f look = camera.getHorizontalPlane().cross(camera.getVerticalPlane()).normalize();
             // Vector huong nhin chuan tu camera ra tam crosshair
             float pitchRad = (float) Math.toRadians(camera.getPitch());
