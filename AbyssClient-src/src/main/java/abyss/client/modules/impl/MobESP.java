@@ -20,19 +20,19 @@ public class MobESP extends Module {
     private static boolean registered = false;
 
     public MobESP() {
-        super("MobESP", "Renders red boxes around hostile mobs on WorldRenderEvents.LAST", Category.ESP);
+        super("MobESP", "Renders red boxes around hostile mobs on WorldRenderEvents.AFTER_ENTITIES", Category.ESP);
         registerEvents();
     }
 
     private void registerEvents() {
         if (registered) return;
         registered = true;
-        WorldRenderEvents.LAST.register(context -> {
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             if (!isEnabled()) return;
             MinecraftClient mc = MinecraftClient.getInstance();
             if (mc == null || mc.player == null || mc.world == null) return;
-            MatrixStack matrices = context.matrixStack();
-            Camera camera = context.camera();
+            MatrixStack matrices = context.matrices();
+            Camera camera = context.gameRenderer().getCamera();
             if (matrices == null || camera == null) return;
 
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
