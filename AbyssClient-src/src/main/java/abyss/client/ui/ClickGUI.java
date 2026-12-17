@@ -63,8 +63,12 @@ public class ClickGUI extends Screen {
     public static void setKeybindFor(Module module, int keyCode) {
         if (module == null) return;
         String classKey = module.getClass().getName();
-        if (keyCode <= 0) CUSTOM_KEYBINDS.remove(classKey);
-        else CUSTOM_KEYBINDS.put(classKey, keyCode);
+        if (keyCode <= 0) {
+            CUSTOM_KEYBINDS.remove(classKey);
+            CUSTOM_KEYBINDS.remove(module.getName());
+        } else {
+            CUSTOM_KEYBINDS.put(classKey, keyCode);
+        }
         module.setKey(keyCode <= 0 ? -1 : keyCode);
     }
 
@@ -88,7 +92,7 @@ public class ClickGUI extends Screen {
         if (module.getKey() > 0) return module.getKey();
 
         int sameName = 0;
-        for (Module candidate : collectAllModules()) {
+        for (Module candidate : ModuleManager.getInstance().getModules()) {
             if (candidate.getName().equalsIgnoreCase(module.getName())) sameName++;
         }
         // Legacy name-based bindings are only safe when the name is unique.
@@ -323,6 +327,12 @@ public class ClickGUI extends Screen {
         } else if (selectedModule != null) {
             renderGenericSettings(context, mouseX, mouseY);
         }
+
+        String controls = bindingModule == null
+            ? "LMB: Toggle   RMB: Settings   MMB: Bind"
+            : "Press a key to bind  |  Backspace: Clear  |  Escape: Cancel";
+        context.drawTextWithShadow(this.textRenderer, controls, 8,
+            this.height - 14, bindingModule == null ? TEXT_MUTED : TEXT_ON);
 
         super.render(context, mouseX, mouseY, delta);
     }
