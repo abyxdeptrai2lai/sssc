@@ -59,12 +59,12 @@ public class ClickGUI extends Screen {
         "flight", "freecam", "noslow"
     );
     private static final Set<String> COMBAT_MODULES = Set.of(
-        "killaura", "autocrystal", "crystalaura", "anchoraura", "autototem", "reach"
+        "killaura", "autocrystal", "crystalaura", "anchoraura", "autototem", "autototem v2", "criticals", "aimbot", "hitbox", "reach"
     );
     private static final Set<String> UTILITY_MODULES = Set.of("keypearl", "fastplace");
     private static final Set<String> PLAYER_MODULES = Set.of("antiblindness");
     private static final Set<String> VISUAL_MODULES = Set.of("zoom");
-    private static final Set<String> RENDER_MODULES = Set.of("fullbright", "fpsboost");
+    private static final Set<String> RENDER_MODULES = Set.of("fullbright", "fullbright v2", "fpsboost", "fov", "viewmodel", "xray");
     private static final Set<String> MISC_MODULES = Set.of("autosprint");
     private String activeTopTab = "Modules";
     private Group group = Group.COMBAT;
