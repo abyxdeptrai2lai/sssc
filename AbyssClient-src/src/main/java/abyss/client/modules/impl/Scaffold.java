@@ -9,7 +9,7 @@ public class Scaffold extends Module {
         var mb = mc.player.getMainHandStack().getItem() instanceof BlockItem;
         var ob = mc.player.getOffHandStack().getItem() instanceof BlockItem;
         if (!mb && !ob) return; var h = mb ? Hand.MAIN_HAND : Hand.OFF_HAND;
-        var s = mc.player.getPos(); var e = s.subtract(0, 1.35, 0);
+        var s = mc.player.getEntityPos(); var e = s.subtract(0, 1.35, 0);
         var hit = mc.world.raycast(new RaycastContext(s, e, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
         if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
             var tp = hit.getBlockPos().offset(hit.getSide());
