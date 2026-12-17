@@ -25,7 +25,7 @@ public class AutoTool extends Module {
                     bestSlot = i;
                 }
             }
-            if (bestSlot != -1) mc.player.getInventory().selectedSlot = bestSlot;
+            if (bestSlot != -1) mc.player.getInventory().setSelectedSlot(bestSlot);
         }
     }
 }
