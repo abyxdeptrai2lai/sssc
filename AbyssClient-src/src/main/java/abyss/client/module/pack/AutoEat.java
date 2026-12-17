@@ -94,8 +94,9 @@ public class AutoEat extends Module {
             ItemStack st = mc.player.getInventory().getStack(i);
             if (st.isEmpty()) continue;
             var foodComp = st.get(net.minecraft.component.DataComponentTypes.FOOD);
+            var consumable = st.get(net.minecraft.component.DataComponentTypes.CONSUMABLE);
             if (foodComp == null) continue;
-            if (avoidPoisonFoodSetting.isEnabled() && !foodComp.effects().isEmpty()) {
+            if (avoidPoisonFoodSetting.isEnabled() && consumable != null && !consumable.onConsumeEffects().isEmpty()) {
                 continue;
             }
             int nutrition = foodComp.nutrition();
