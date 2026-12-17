@@ -15,7 +15,7 @@ public class AutoBuff extends Module {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || mc.world == null) return;
         if (mc.interactionManager != null) {
-            for (int i = 0; i < mc.player.getInventory().main.size(); i++) {
+            for (int i = 0; i < 36; i++) {
                 if (mc.player.getInventory().main.get(i).isOf(net.minecraft.item.Items.SPLASH_POTION)) {
                     mc.interactionManager.interactItem(mc.player, net.minecraft.util.Hand.MAIN_HAND);
                     break;
