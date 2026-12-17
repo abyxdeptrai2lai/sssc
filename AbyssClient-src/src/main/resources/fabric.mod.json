@@ -11,9 +11,12 @@
     "homepage": "https://github.com/abyxdeptrai2lai/pack"
   },
   "license": "MIT",
-  "environment": "*",
+  "environment": "client",
   "entrypoints": {
     "main": [
+      "abyss.client.AbyssClient"
+    ],
+    "client": [
       "abyss.client.AbyssClient"
     ]
   },
