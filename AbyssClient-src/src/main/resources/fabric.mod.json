@@ -3,7 +3,7 @@
   "id": "abyssclient",
   "version": "${version}",
   "name": "ABYSS CLIENT",
-  "description": "The Ultimate 1.21.1 Combat & Utility Client built for ABYX",
+  "description": "The Ultimate 1.21.11 Combat & Utility Client built for ABYX",
   "authors": [
     "ABYX"
   ],
@@ -22,7 +22,7 @@
   ],
   "depends": {
     "fabricloader": ">=0.16.0",
-    "minecraft": "~1.21.1",
+    "minecraft": "~1.21.11",
     "java": ">=21"
   }
 }
