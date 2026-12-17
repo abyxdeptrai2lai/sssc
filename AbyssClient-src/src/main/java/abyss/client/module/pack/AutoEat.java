@@ -60,7 +60,7 @@ public class AutoEat extends Module {
         }
 
         if (!eating) {
-            prevSlot = mc.player.getInventory().selectedSlot;
+            prevSlot = mc.player.getInventory().getSelectedSlot();
             eating = true;
         }
 
