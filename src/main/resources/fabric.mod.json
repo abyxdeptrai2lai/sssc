@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "abyssclient",
+  "version": "${version}",
+  "name": "Abyss X Thunder",
+  "description": "Abyss X Thunder client for Minecraft 1.21.11 Fabric",
+  "authors": [
+    "ABYX"
+  ],
+  "contact": {
+    "homepage": "https://github.com/abyxdeptrai2lai/pack"
+  },
+  "license": "GPL-3.0-only",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "abyss.client.AbyssClient"
+    ]
+  },
+  "mixins": [
+    "abyss.client.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21"
+  }
+}

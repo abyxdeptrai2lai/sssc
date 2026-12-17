@@ -1,0 +1,28 @@
+name: Build Abyss Client 1.21.11
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 25 (Loom build runtime)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: ./gradlew --no-daemon clean build
+      - name: Upload JARs
+        uses: actions/upload-artifact@v4
+        with:
+          name: abyss-x-thunder-1.21.11
+          path: build/libs/*.jar
+          if-no-files-found: error
