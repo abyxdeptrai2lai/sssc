@@ -596,6 +596,7 @@ public class ClickGUI extends Screen {
                     int iy = y + 18 + i * 15;
                     if (mouseX >= x + 4 && mouseX <= x + w - 4 && mouseY >= iy && mouseY < iy + 14) {
                         ((Runnable) entries[i][1]).run();
+                        ModuleSettingsStore.save(xray);
                         return true;
                     }
                 }
