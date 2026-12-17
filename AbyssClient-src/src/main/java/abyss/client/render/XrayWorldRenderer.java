@@ -2,23 +2,19 @@ package abyss.client.render;
 
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
 
 public class XrayWorldRenderer {
     private static final int RADIUS_XZ = 14;
@@ -95,8 +91,8 @@ public class XrayWorldRenderer {
             for (int dy = -RADIUS_Y; dy <= RADIUS_Y; dy++) {
                 for (int dz = -RADIUS_XZ; dz <= RADIUS_XZ; dz++) {
                     mutable.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
-                    BlockState st = mc.world.getBlockState(mutable);
-                    if (isTargetOre(st)) {
+                    BlockState state = mc.world.getBlockState(mutable);
+                    if (isTargetOre(state)) {
                         found.add(mutable.toImmutable());
                         if (found.size() >= MAX_BLOCKS) break outer;
                     }
@@ -106,73 +102,24 @@ public class XrayWorldRenderer {
 
         if (found.isEmpty()) return;
 
-        Vec3d camPos = camera.getCameraPos();
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-
-        Matrix4f mat = matrices.peek().getPositionMatrix();
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        Vec3d cameraPos = camera.getCameraPos();
+        VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
+        VertexConsumer vertices = immediate.getBuffer(RenderLayers.debugFilledBox());
+        var positionMatrix = matrices.peek().getPositionMatrix();
 
         for (BlockPos pos : found) {
-            BlockState st = mc.world.getBlockState(pos);
-            if (!isTargetOre(st)) continue;
-            float[] rgba = colorForOre(st);
+            BlockState state = mc.world.getBlockState(pos);
+            if (!isTargetOre(state)) continue;
+            float[] rgba = colorForOre(state);
 
-            float x1 = (float) (pos.getX() - camPos.x);
-            float y1 = (float) (pos.getY() - camPos.y);
-            float z1 = (float) (pos.getZ() - camPos.z);
-            float x2 = x1 + 1.0f;
-            float y2 = y1 + 1.0f;
-            float z2 = z1 + 1.0f;
-
-            addBoxQuads(buffer, mat, x1, y1, z1, x2, y2, z2, rgba[0], rgba[1], rgba[2], rgba[3]);
+            double x1 = pos.getX() - cameraPos.x;
+            double y1 = pos.getY() - cameraPos.y;
+            double z1 = pos.getZ() - cameraPos.z;
+            VertexRendering.drawFilledBox(matrices, vertices,
+                x1, y1, z1, x1 + 1.0, y1 + 1.0, z1 + 1.0,
+                rgba[0], rgba[1], rgba[2], rgba[3]);
         }
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
-
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
-    }
-
-    private static void addBoxQuads(
-        BufferBuilder buf, Matrix4f m,
-        float x1, float y1, float z1,
-        float x2, float y2, float z2,
-        float r, float g, float b, float a
-    ) {
-        buf.vertex(m, x1, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x2, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x2, y1, z2).color(r, g, b, a);
-        buf.vertex(m, x1, y1, z2).color(r, g, b, a);
-
-        buf.vertex(m, x1, y2, z2).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z2).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z1).color(r, g, b, a);
-        buf.vertex(m, x1, y2, z1).color(r, g, b, a);
-
-        buf.vertex(m, x2, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x1, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x1, y2, z1).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z1).color(r, g, b, a);
-
-        buf.vertex(m, x1, y1, z2).color(r, g, b, a);
-        buf.vertex(m, x2, y1, z2).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z2).color(r, g, b, a);
-        buf.vertex(m, x1, y2, z2).color(r, g, b, a);
-
-        buf.vertex(m, x1, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x1, y1, z2).color(r, g, b, a);
-        buf.vertex(m, x1, y2, z2).color(r, g, b, a);
-        buf.vertex(m, x1, y2, z1).color(r, g, b, a);
-
-        buf.vertex(m, x2, y1, z2).color(r, g, b, a);
-        buf.vertex(m, x2, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z1).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z2).color(r, g, b, a);
+        immediate.draw(RenderLayers.debugFilledBox());
     }
 }
