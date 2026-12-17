@@ -152,7 +152,11 @@ public class ClickGUI extends Screen {
             if (candidate.getName().equalsIgnoreCase(module.getName())) sameName++;
         }
         // Legacy name-based bindings are only safe when the name is unique.
-        return sameName <= 1 ? getKeybindFor(module.getName()) : -1;
+        if (sameName <= 1) {
+            Integer legacy = CUSTOM_KEYBINDS.get(module.getName());
+            return legacy != null ? legacy : -1;
+        }
+        return -1;
     }
 
     public boolean isWaitingForKeybind() {
