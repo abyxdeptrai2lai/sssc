@@ -40,6 +40,7 @@ public class ModuleManager {
         modules.add(new AutoAxe());
         modules.add(new OffhandGap());
         modules.add(new FastBow());
+        modules.add(new HitboxExpandV2());
         modules.add(new Reach());
         modules.add(new AntiBot());
         modules.add(new TotemPopCount());
