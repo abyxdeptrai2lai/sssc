@@ -97,47 +97,26 @@ public class ClickGUI extends Screen {
 
     private static void addUniqueModule(Map<String, Module> map, Module m) {
         if (m == null) return;
-        String key = (m.getName() != null && !m.getName().isEmpty())
-            ? m.getName().toLowerCase()
-            : m.getClass().getName();
-        map.putIfAbsent(key, m);
+        // Keep one live instance per class. Different classes with the same
+        // display name are retained and labelled V2/V3 in the menu.
+        map.putIfAbsent(m.getClass().getName(), m);
     }
 
     private static List<Module> collectAllModules() {
         Map<String, Module> unique = new LinkedHashMap<>();
+        ModuleManager manager = ModuleManager.getInstance();
+        List<Module> liveModules = manager.getModules();
 
-        // 1. Lay tu ModuleManager qua moi ten method/field co the co
-        for (String name : new String[]{"getModules", "getAllModules", "getModuleList", "modules", "moduleList", "INSTANCE"}) {
-            try {
-                Method m = ModuleManager.class.getMethod(name);
-                Object res = m.invoke(null);
-                if (res instanceof Iterable<?> it) {
-                    for (Object o : it) {
-                        if (o instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                } else if (res instanceof Map<?, ?> mp) {
-                    for (Object v : mp.values()) {
-                        if (v instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                }
-            } catch (Exception ignored) {}
-            try {
-                Field f = ModuleManager.class.getField(name);
-                Object res = f.get(null);
-                if (res instanceof Iterable<?> it) {
-                    for (Object o : it) {
-                        if (o instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                } else if (res instanceof Map<?, ?> mp) {
-                    for (Object v : mp.values()) {
-                        if (v instanceof Module mod) addUniqueModule(unique, mod);
-                    }
-                }
-            } catch (Exception ignored) {}
+        // Use the canonical instances that ModuleManager actually ticks.
+        for (Module mod : liveModules) {
+            addUniqueModule(unique, mod);
         }
 
-        // 2. Bo sung tat ca module con da quet duoc de khong bao gio bi thieu tren menu
+        // Register only source classes missing from the manager. This keeps
+        // fallback entries functional instead of creating GUI-only instances.
         for (String fqcn : KNOWN_MODULE_CLASSES) {
+            if (unique.containsKey(fqcn)) continue;
+
             Module existing = FALLBACK_INSTANCES.get(fqcn);
             if (existing == null) {
                 try {
@@ -149,12 +128,35 @@ public class ClickGUI extends Screen {
                     }
                 } catch (Exception ignored) {}
             }
+
             if (existing != null) {
+                boolean alreadyRegistered = false;
+                for (Module registered : liveModules) {
+                    if (registered != null && registered.getClass() == existing.getClass()) {
+                        alreadyRegistered = true;
+                        break;
+                    }
+                }
+                if (!alreadyRegistered) liveModules.add(existing);
                 addUniqueModule(unique, existing);
             }
         }
 
         return new ArrayList<>(unique.values());
+    }
+
+    private String getMenuModuleName(Module module) {
+        String name = module.getName();
+        int duplicateIndex = 0;
+        int duplicateCount = 0;
+        for (Module candidate : collectAllModules()) {
+            if (name.equalsIgnoreCase(candidate.getName())) {
+                duplicateCount++;
+                if (candidate == module) duplicateIndex = duplicateCount;
+            }
+        }
+        if (duplicateCount <= 1 || duplicateIndex <= 1) return name;
+        return name + " V" + duplicateIndex;
     }
 
     private List<Module> getModulesByCategory(Category cat) {
@@ -257,7 +259,7 @@ public class ClickGUI extends Screen {
                 context.fill(px + 2, ry, px + colW - 2, ry + rowH - 1, rBg);
 
                 int nameCol = enabled ? TEXT_ON : TEXT_OFF;
-                context.drawTextWithShadow(this.textRenderer, mod.getName(), px + 5, ry + 3, nameCol);
+                context.drawTextWithShadow(this.textRenderer, getMenuModuleName(mod), px + 5, ry + 3, nameCol);
 
                 String bind = getBindText(mod);
                 if (!bind.isEmpty()) {
