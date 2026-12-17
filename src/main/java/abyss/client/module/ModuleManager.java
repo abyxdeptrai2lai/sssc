@@ -10,9 +10,6 @@ public final class ModuleManager {
 
     private ModuleManager() {
         modules.add(new KillAura());
-        modules.add(new Criticals());
-        modules.add(new AimBot());
-        modules.add(new HitBox());
         modules.add(new AutoCrystal());
         modules.add(new CrystalAura());
         modules.add(new AnchorAura());
