@@ -6,7 +6,8 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.block.BlockRenderManager;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.random.Random;
+import java.util.List;
+import net.minecraft.client.render.model.BlockModelPart;
 import net.minecraft.world.BlockRenderView;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,7 +24,7 @@ public class BlockRenderManagerMixin {
         MatrixStack matrices,
         VertexConsumer vertexConsumer,
         boolean cull,
-        Random random,
+        List<BlockModelPart> parts,
         CallbackInfo ci
     ) {
         if (Xray.shouldHide(state)) {
