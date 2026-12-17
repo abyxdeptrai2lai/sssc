@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(WorldRenderer.class)
 public class XrayWorldRenderMixin {
     @Inject(method = "render", at = @At("RETURN"))
-    private void abyss$onRenderWorld(RenderTickCounter tickCounter, boolean renderBlockOutline, net.minecraft.client.render.Camera camera, net.minecraft.client.render.GameRenderer gameRenderer, net.minecraft.client.render.LightmapTextureManager lightmapTextureManager, org.joml.Matrix4f matrix4f, org.joml.Matrix4f matrix4f2, CallbackInfo ci) {
+    private void abyss$onRenderWorld(ObjectAllocator allocator, RenderTickCounter tickCounter, boolean renderBlockOutline, Camera camera, org.joml.Matrix4f positionMatrix, org.joml.Matrix4f basicProjectionMatrix, org.joml.Matrix4f projectionMatrix, GpuBufferSlice fogBuffer, Vector4f fogColor, boolean renderSky, CallbackInfo ci) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc != null && mc.player != null && mc.world != null) {
             float delta = tickCounter != null ? tickCounter.getTickProgress(false) : 1.0f;
