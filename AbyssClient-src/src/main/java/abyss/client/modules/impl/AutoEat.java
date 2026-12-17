@@ -15,7 +15,7 @@ public class AutoEat extends Module {
         if (mc.player.getHungerManager().isNotFull()) {
             for (int i = 0; i < 9; i++) {
                 if (mc.player.getInventory().getStack(i).contains(DataComponentTypes.FOOD)) {
-                    mc.player.getInventory().selectedSlot = i;
+                    mc.player.getInventory().setSelectedSlot(i);
                     mc.interactionManager.interactItem(mc.player, net.minecraft.util.Hand.MAIN_HAND);
                     break;
                 }
