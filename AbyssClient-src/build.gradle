@@ -9,6 +9,10 @@ group = project.maven_group
 repositories {
     maven { url 'https://jitpack.io' }
     maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+    maven {
+        name = 'MavenCentralMirrorAsia'
+        url = 'https://maven-central-asia.storage-download.googleapis.com/maven2/'
+    }
     mavenCentral()
 }
 
