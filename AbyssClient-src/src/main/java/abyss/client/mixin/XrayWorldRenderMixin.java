@@ -16,7 +16,7 @@ public class XrayWorldRenderMixin {
     private void abyss$onRenderWorld(RenderTickCounter tickCounter, boolean renderBlockOutline, net.minecraft.client.render.Camera camera, net.minecraft.client.render.GameRenderer gameRenderer, net.minecraft.client.render.LightmapTextureManager lightmapTextureManager, org.joml.Matrix4f matrix4f, org.joml.Matrix4f matrix4f2, CallbackInfo ci) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc != null && mc.player != null && mc.world != null) {
-            float delta = tickCounter != null ? tickCounter.getTickDelta(false) : 1.0f;
+            float delta = tickCounter != null ? tickCounter.getTickProgress(false) : 1.0f;
             AbyssRuntimeHooks.onRenderWorld(delta);
             AbyssEspRenderer.renderAll(mc, delta);
         }
