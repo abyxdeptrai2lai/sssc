@@ -5,7 +5,7 @@ import abyss.client.module.Module;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
@@ -35,7 +35,7 @@ public class Tracers extends Module {
             if (matrices == null || camera == null) return;
 
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
-            VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
+            VertexConsumer vc = immediate.getBuffer(RenderLayers.lines());
 
             Vec3d camPos = camera.getCameraPos();
             Vector3f look = camera.getHorizontalPlane().cross(camera.getVerticalPlane()).normalize();
@@ -64,7 +64,7 @@ public class Tracers extends Module {
                 vc.vertex(mat, (float) end.x, (float) end.y, (float) end.z).color(r, g, b, 0.9f);
             }
 
-            immediate.draw(RenderLayer.getDebugLineStrip(1.5));
+            immediate.draw(RenderLayers.lines());
             matrices.pop();
         });
     }
