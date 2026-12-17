@@ -124,6 +124,7 @@ public class ModuleManager {
         modules.add(new AutoBuff());
         modules.add(new AutoStart());
         modules.add(new PingSpoof());
+        modules.add(new FOVV2());
     }
 
     public static ModuleManager getInstance() {
