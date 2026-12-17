@@ -12,6 +12,7 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
@@ -97,8 +98,8 @@ public class ArialFontRenderer {
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                 ImageIO.write(img, "PNG", baos);
                 NativeImage nativeImg = NativeImage.read(baos.toByteArray());
-                NativeImageBackedTexture tex = new NativeImageBackedTexture(nativeImg);
                 String safeSlug = Integer.toHexString(texKey.hashCode());
+                NativeImageBackedTexture tex = new NativeImageBackedTexture(() -> "abyssclient:arial_" + safeSlug, nativeImg);
                 id = Identifier.of("abyssclient", "arial_" + safeSlug);
                 MinecraftClient.getInstance().getTextureManager().registerTexture(id, tex);
                 if (CACHE.size() > 512) {
@@ -107,7 +108,7 @@ public class ArialFontRenderer {
                 CACHE.put(texKey, id);
             }
 
-            context.drawTexture(id, x, y - 2, 0, 0, drawW, drawH, drawW, drawH);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, id, x, y - 2, 0.0f, 0.0f, drawW, drawH, drawW, drawH);
         } catch (Exception e) {
             if (shadow) {
                 context.drawTextWithShadow(fallback, text, x, y, argbColor);
