@@ -18,7 +18,12 @@ public final class ViewModel extends Module {
 
     private Setting addAndReturn(Setting setting) { addSetting(setting); return setting; }
 
-    public static boolean isActive() {\n        ViewModel module = getInstance();\n        return module != null && module.isEnabled();\n    }\n\n    public static boolean apply(MatrixStack matrices) {
+    public static boolean isActive() {
+        ViewModel module = getInstance();
+        return module != null && module.isEnabled();
+    }
+
+    public static boolean apply(MatrixStack matrices) {
         ViewModel module = getInstance();
         if (module == null || !module.isEnabled()) return false;
         matrices.push();
