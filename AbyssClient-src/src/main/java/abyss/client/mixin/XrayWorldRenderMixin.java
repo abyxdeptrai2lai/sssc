@@ -2,9 +2,13 @@ package abyss.client.mixin;
 
 import abyss.client.render.AbyssEspRenderer;
 import abyss.client.util.AbyssRuntimeHooks;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.util.memory.ObjectAllocator;
 import net.minecraft.client.render.WorldRenderer;
+import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
