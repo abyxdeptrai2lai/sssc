@@ -58,7 +58,7 @@ public class SeedCracker extends Module {
 
         for (int dx = -r; dx <= r; dx += step) {
             for (int dz = -r; dz <= r; dz += step) {
-                for (int y = Math.max(mc.world.getBottomY(), origin.getY() - 12); y <= Math.min(mc.world.getTopY() - 1, origin.getY() + 24); y += 2) {
+                for (int y = Math.max(mc.world.getBottomY(), origin.getY() - 12); y <= Math.min(mc.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, origin.getX(), origin.getZ()) - 1, origin.getY() + 24); y += 2) {
                     BlockPos p = new BlockPos(origin.getX() + dx, y, origin.getZ() + dz);
                     Block b = mc.world.getBlockState(p).getBlock();
                     String clue = null;
