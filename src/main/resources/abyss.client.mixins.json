@@ -15,7 +15,8 @@
     "ClientTickMixin",
     "FastPlaceMixin",
     "HitBoxMixin",
-    "CriticalsMixin"
+    "CriticalsMixin",
+    "ViewModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
