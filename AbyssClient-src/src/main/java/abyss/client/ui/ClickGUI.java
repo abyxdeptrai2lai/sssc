@@ -7,6 +7,13 @@ import abyss.client.module.pack.FOVV2;
 import abyss.client.modules.impl.Xray;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+import net.fabricmc.loader.api.FabricLoader;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -39,6 +46,48 @@ public class ClickGUI extends Screen {
     private static volatile long lastOpenedMs = 0L;
     private static final Map<String, Integer> CUSTOM_KEYBINDS = new ConcurrentHashMap<>();
     private static final Map<String, Module> FALLBACK_INSTANCES = new LinkedHashMap<>();
+    private static volatile boolean KEYBINDS_LOADED = false;
+
+    private static synchronized void ensureKeybindsLoaded() {
+        if (KEYBINDS_LOADED) return;
+        KEYBINDS_LOADED = true;
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("abyssclient-keybinds.properties");
+        if (!Files.isRegularFile(file)) return;
+
+        Properties properties = new Properties();
+        try (InputStream input = Files.newInputStream(file)) {
+            properties.load(input);
+            for (String key : properties.stringPropertyNames()) {
+                try {
+                    int value = Integer.parseInt(properties.getProperty(key, "-1").trim());
+                    if (value > 0) CUSTOM_KEYBINDS.put(key, value);
+                } catch (NumberFormatException ignored) {
+                    // Ignore malformed individual entries without losing valid bindings.
+                }
+            }
+        } catch (IOException ignored) {
+            // A missing or unreadable config must not prevent the client from opening.
+        }
+    }
+
+    private static synchronized void saveKeybinds() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("abyssclient-keybinds.properties");
+        Properties properties = new Properties();
+        for (Map.Entry<String, Integer> entry : CUSTOM_KEYBINDS.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null && entry.getValue() > 0) {
+                properties.setProperty(entry.getKey(), Integer.toString(entry.getValue()));
+            }
+        }
+
+        try {
+            Files.createDirectories(file.getParent());
+            try (OutputStream output = Files.newOutputStream(file)) {
+                properties.store(output, "Abyss Client module keybinds");
+            }
+        } catch (IOException ignored) {
+            // Keep the in-memory binding even if disk persistence is unavailable.
+        }
+    }
 
     private final Map<Category, Integer> categoryScroll = new EnumMap<>(Category.class);
     private Module selectedModule = null;
@@ -55,12 +104,15 @@ public class ClickGUI extends Screen {
     }
 
     public static void setKeybindFor(String moduleName, int keyCode) {
+        ensureKeybindsLoaded();
         if (moduleName == null || moduleName.isBlank()) return;
         if (keyCode <= 0) CUSTOM_KEYBINDS.remove(moduleName);
         else CUSTOM_KEYBINDS.put(moduleName, keyCode);
+        saveKeybinds();
     }
 
     public static void setKeybindFor(Module module, int keyCode) {
+        ensureKeybindsLoaded();
         if (module == null) return;
         String classKey = module.getClass().getName();
         if (keyCode <= 0) {
@@ -70,9 +122,11 @@ public class ClickGUI extends Screen {
             CUSTOM_KEYBINDS.put(classKey, keyCode);
         }
         module.setKey(keyCode <= 0 ? -1 : keyCode);
+        saveKeybinds();
     }
 
     public static int getKeybindFor(String moduleName) {
+        ensureKeybindsLoaded();
         if (moduleName == null) return -1;
         Integer custom = CUSTOM_KEYBINDS.get(moduleName);
         if (custom != null) return custom;
@@ -86,6 +140,7 @@ public class ClickGUI extends Screen {
     }
 
     public static int getKeybindFor(Module module) {
+        ensureKeybindsLoaded();
         if (module == null) return -1;
         Integer custom = CUSTOM_KEYBINDS.get(module.getClass().getName());
         if (custom != null) return custom;
