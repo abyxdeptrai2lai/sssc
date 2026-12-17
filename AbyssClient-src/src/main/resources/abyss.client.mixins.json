@@ -5,13 +5,12 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ParticleS2CPacketAccessor",
-    "LivingEntityAccessor",
-    "NoCrystalAnimMixin",
-    "LowFireOverlayMixin",
-    "ClientPlayerEntityMixin"
+    "LivingEntityAccessor"
   ],
   "client": [
     "AbyssHudMixin",
+    "NoCrystalAnimMixin",
+    "LowFireOverlayMixin",
     "XrayWorldRenderMixin",
     "ZoomFovMixin",
     "KeyboardHandler",
