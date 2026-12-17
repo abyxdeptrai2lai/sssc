@@ -20,6 +20,10 @@ public final class ModuleManager {
         modules.add(new XRay());
         modules.add(new Freecam());
         modules.add(new Flight());
+        modules.add(new TimerV2());
+        modules.add(new SpeedV2());
+        modules.add(new FlightV2());
+        modules.add(new ScaffoldV2());
         modules.add(new FullbrightV2());
         modules.add(new FastPlace());
         modules.add(new AutoSprint());
