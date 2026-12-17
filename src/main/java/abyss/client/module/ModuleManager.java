@@ -10,11 +10,15 @@ public final class ModuleManager {
 
     private ModuleManager() {
         modules.add(new KillAura());
+        modules.add(new Criticals());
+        modules.add(new AimBot());
+        modules.add(new HitBox());
         modules.add(new AutoCrystal());
         modules.add(new CrystalAura());
         modules.add(new AnchorAura());
         modules.add(new KeyPearl());
         modules.add(new Zoom());
+        modules.add(new FOV());
         modules.add(new Freecam());
         modules.add(new Flight());
         modules.add(new FullbrightV2());
