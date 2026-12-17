@@ -60,6 +60,18 @@ public class Setting {
         return modes.get(modeIdx % modes.size());
     }
 
+    public int getModeIndex() {
+        return modeIdx;
+    }
+
+    public void setModeIndex(int index) {
+        if (modes.isEmpty()) {
+            modeIdx = 0;
+            return;
+        }
+        modeIdx = Math.max(0, Math.min(modes.size() - 1, index));
+    }
+
     public void cycleMode() {
         if (!modes.isEmpty()) {
             modeIdx = (modeIdx + 1) % modes.size();
