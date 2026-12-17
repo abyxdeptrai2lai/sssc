@@ -323,7 +323,8 @@ public class ClickGUI extends Screen {
     private int[] getGenericSettingsRect(Module module) {
         int visible = getVisibleSettingCount(module);
         int w = 204;
-        int h = 20 + visible * 16 + 4;
+        int footer = module != null && module.getSettings().size() > visible ? 14 : 0;
+        int h = 20 + visible * 16 + 4 + footer;
         int x = Math.max(8, this.width - w - 10);
         int y = Math.max(24, this.height - h - 12);
         return new int[]{x, y, w, h};
@@ -386,11 +387,14 @@ public class ClickGUI extends Screen {
             return false;
         }
 
+        int visible = getVisibleSettingCount(selectedModule);
+        if (mouseY < y + 18 || mouseY >= y + 18 + visible * 16) {
+            return true;
+        }
         int row = (int) ((mouseY - (y + 18)) / 16);
         int index = settingScroll + row;
         List<Setting> settings = selectedModule.getSettings();
-        if (row >= 0 && row < getVisibleSettingCount(selectedModule)
-                && index >= 0 && index < settings.size()) {
+        if (row >= 0 && row < visible && index >= 0 && index < settings.size()) {
             Setting setting = settings.get(index);
             switch (setting.getType()) {
                 case BOOLEAN -> setting.toggleBool();
