@@ -44,7 +44,7 @@ public class ESP extends Module {
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
             VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
 
-            Vec3d camPos = camera.getPos();
+            Vec3d camPos = camera.getCameraPos();
             float pitchRad = (float) Math.toRadians(camera.getPitch());
             float yawRad = (float) Math.toRadians(camera.getYaw());
             float cosPitch = (float) Math.cos(pitchRad);
