@@ -56,7 +56,7 @@ public class ClickGUI extends Screen {
     }
 
     private static final Set<String> MOVEMENT_MODULES = Set.of(
-        "flight", "freecam", "noslow"
+        "flight", "flight v2", "scaffold v2", "speed v2", "timer v2", "freecam", "noslow"
     );
     private static final Set<String> COMBAT_MODULES = Set.of(
         "killaura", "autocrystal", "crystalaura", "anchoraura", "autototem", "autototem v2", "reach"
