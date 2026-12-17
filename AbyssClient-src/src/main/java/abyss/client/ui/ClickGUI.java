@@ -50,13 +50,13 @@ public class ClickGUI extends Screen {
     }
 
     private static final Set<String> MOVEMENT_MODULES = Set.of(
-        "flight", "speed", "autosprint", "autowalk", "scaffold", "elytrafly",
+        "flight", "flightv2", "speed", "speedv2", "autosprint", "autowalk", "scaffold", "scaffoldv2", "elytrafly",
         "boatfly", "jesus", "safewalk", "parkour", "nofall", "noslow",
         "velocity", "antiknockback", "antivoid", "fastplace", "fastbreak",
-        "airplace", "timer", "cameraclip"
+        "airplace", "timer", "timerv2", "cameraclip"
     );
 
-    private static final Set<String> COMBAT_MODULES = Set.of("autototem", "offhandgap", "totempopcount");
+    private static final Set<String> COMBAT_MODULES = Set.of("autototem", "autototemv2", "offhandgap", "totempopcount");
 
     private static final Set<String> PLAYER_MODULES = Set.of(
         "playeresp", "nametags", "healthtags", "antibot", "middleclickfriend",
@@ -67,7 +67,7 @@ public class ClickGUI extends Screen {
     );
 
     private static final Set<String> RENDER_MODULES = Set.of(
-        "fullbright", "lowfire", "nocrystalanim", "nooverlay", "noweather",
+        "fullbright", "fullbrightv2", "lowfire", "nocrystalanim", "nooverlay", "noweather",
         "timechanger", "targethud", "armorhud", "arraylisthud", "waypoints",
         "soundfilter", "tpsmeter", "fpsboost", "zoom"
     );
