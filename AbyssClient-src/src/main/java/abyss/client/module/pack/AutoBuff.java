@@ -64,8 +64,8 @@ public class AutoBuff extends Module {
         ItemStack stack = mc.player.getInventory().getStack(hotbarSlot);
         if (stack.isEmpty()) return;
 
-        int prevSlot = mc.player.getInventory().selectedSlot;
-        mc.player.getInventory().selectedSlot = hotbarSlot;
+        int prevSlot = mc.player.getInventory().getSelectedSlot();
+        mc.player.getInventory().getSelectedSlot() = hotbarSlot;
 
         if (stack.getItem() instanceof SplashPotionItem || stack.getItem() instanceof LingeringPotionItem) {
             float prevPitch = mc.player.getPitch();
@@ -83,7 +83,7 @@ public class AutoBuff extends Module {
         }
 
         if (returnSlotSetting.isEnabled() && prevSlot >= 0 && prevSlot < 9 && !(stack.getItem() instanceof PotionItem)) {
-            mc.player.getInventory().selectedSlot = prevSlot;
+            mc.player.getInventory().getSelectedSlot() = prevSlot;
         }
     }
 
