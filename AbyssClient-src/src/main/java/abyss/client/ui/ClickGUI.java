@@ -145,23 +145,33 @@ public class ClickGUI extends Screen {
         return new ArrayList<>(unique.values());
     }
 
-    private String getMenuModuleName(Module module) {
-        String name = module.getName();
-        int duplicateIndex = 0;
-        int duplicateCount = 0;
-        for (Module candidate : collectAllModules()) {
-            if (name.equalsIgnoreCase(candidate.getName())) {
-                duplicateCount++;
-                if (candidate == module) duplicateIndex = duplicateCount;
-            }
+    private static Map<Module, String> buildMenuModuleLabels(List<Module> modules) {
+        Map<String, Integer> totals = new LinkedHashMap<>();
+        Map<String, Integer> indices = new LinkedHashMap<>();
+        Map<Module, String> labels = new java.util.IdentityHashMap<>();
+
+        for (Module module : modules) {
+            if (module == null || module.getName() == null) continue;
+            String key = module.getName().toLowerCase(java.util.Locale.ROOT);
+            totals.put(key, totals.getOrDefault(key, 0) + 1);
         }
-        if (duplicateCount <= 1 || duplicateIndex <= 1) return name;
-        return name + " V" + duplicateIndex;
+
+        for (Module module : modules) {
+            if (module == null || module.getName() == null) continue;
+            String name = module.getName();
+            String key = name.toLowerCase(java.util.Locale.ROOT);
+            int index = indices.getOrDefault(key, 0) + 1;
+            indices.put(key, index);
+            int total = totals.getOrDefault(key, 0);
+            labels.put(module, total > 1 && index > 1 ? name + " V" + index : name);
+        }
+
+        return labels;
     }
 
-    private List<Module> getModulesByCategory(Category cat) {
+    private List<Module> getModulesByCategory(Category cat, List<Module> source) {
         List<Module> out = new ArrayList<>();
-        for (Module m : collectAllModules()) {
+        for (Module m : source) {
             if (getCategory(m) == cat) {
                 out.add(m);
             }
@@ -217,6 +227,8 @@ public class ClickGUI extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         hoveredModule = null;
 
+        List<Module> allModules = collectAllModules();
+        Map<Module, String> moduleLabels = buildMenuModuleLabels(allModules);
         Category[] cats = Category.values();
         int colW = 128;
         int gap = 8;
@@ -229,7 +241,7 @@ public class ClickGUI extends Screen {
         for (int i = 0; i < cats.length; i++) {
             Category cat = cats[i];
             int px = startX + i * (colW + gap);
-            List<Module> mods = getModulesByCategory(cat);
+            List<Module> mods = getModulesByCategory(cat, allModules);
             int panelH = 18 + Math.max(1, Math.min(visibleCount, mods.size())) * rowH + 4;
 
             context.fill(px, startY, px + colW, startY + panelH, BG_PANEL);
@@ -259,7 +271,7 @@ public class ClickGUI extends Screen {
                 context.fill(px + 2, ry, px + colW - 2, ry + rowH - 1, rBg);
 
                 int nameCol = enabled ? TEXT_ON : TEXT_OFF;
-                context.drawTextWithShadow(this.textRenderer, getMenuModuleName(mod), px + 5, ry + 3, nameCol);
+                context.drawTextWithShadow(this.textRenderer, moduleLabels.getOrDefault(mod, mod.getName()), px + 5, ry + 3, nameCol);
 
                 String bind = getBindText(mod);
                 if (!bind.isEmpty()) {
