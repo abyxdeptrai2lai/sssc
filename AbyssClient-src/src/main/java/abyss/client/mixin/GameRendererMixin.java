@@ -12,12 +12,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true, require = 0)
-    private void abyss$getFov(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Double> cir) {
+    private void abyss$getFov(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Float> cir) {
         FOVV2 fov = FOVV2.getInstance();
         if (fov != null && fov.isEnabled()) {
-            cir.setReturnValue(fov.getFov());
+            cir.setReturnValue((float) fov.getFov());
         } else if (Zoom.isActive()) {
-            cir.setReturnValue(10.0);
+            cir.setReturnValue(10.0f);
         }
     }
 }
