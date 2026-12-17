@@ -4,6 +4,7 @@ import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
 import abyss.client.module.pack.FOVV2;
+import abyss.client.util.ModuleSettingsStore;
 import abyss.client.modules.impl.Xray;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -216,6 +217,7 @@ public class ClickGUI extends Screen {
                     Class<?> cls = Class.forName(fqcn);
                     Object inst = cls.getDeclaredConstructor().newInstance();
                     if (inst instanceof Module mod) {
+                        ModuleSettingsStore.load(mod);
                         FALLBACK_INSTANCES.put(fqcn, mod);
                         existing = mod;
                     }
@@ -500,6 +502,7 @@ public class ClickGUI extends Screen {
                 case MODE -> setting.cycleMode();
                 case NUMBER -> setting.stepValue(button == 1 ? -1 : 1);
             }
+            ModuleSettingsStore.save(selectedModule);
         }
         return true;
     }
@@ -564,8 +567,10 @@ public class ClickGUI extends Screen {
                 if (mouseY >= y + 21 && mouseY <= y + 46) {
                     if (mouseX >= x + 92 && mouseX <= x + 128) {
                         fov.setFov(fov.getFov() - 5);
+                        ModuleSettingsStore.save(fov);
                     } else if (mouseX >= x + 136 && mouseX <= x + 172) {
                         fov.setFov(fov.getFov() + 5);
+                        ModuleSettingsStore.save(fov);
                     }
                 }
                 return true;
