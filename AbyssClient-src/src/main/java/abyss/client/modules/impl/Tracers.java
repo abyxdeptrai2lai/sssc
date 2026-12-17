@@ -13,7 +13,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 public class Tracers extends Module {
     private static boolean registered = false;
@@ -26,19 +25,18 @@ public class Tracers extends Module {
     private void registerEvents() {
         if (registered) return;
         registered = true;
-        WorldRenderEvents.LAST.register(context -> {
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             if (!isEnabled()) return;
             MinecraftClient mc = MinecraftClient.getInstance();
             if (mc == null || mc.player == null || mc.world == null) return;
-            MatrixStack matrices = context.matrixStack();
-            Camera camera = context.camera();
+            MatrixStack matrices = context.matrices();
+            Camera camera = context.gameRenderer().getCamera();
             if (matrices == null || camera == null) return;
 
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
             VertexConsumer vc = immediate.getBuffer(RenderLayers.lines());
 
             Vec3d camPos = camera.getCameraPos();
-            Vector3f look = camera.getHorizontalPlane().cross(camera.getVerticalPlane()).normalize();
             // Vector huong nhin chuan tu camera ra tam crosshair
             float pitchRad = (float) Math.toRadians(camera.getPitch());
             float yawRad = (float) Math.toRadians(camera.getYaw());
