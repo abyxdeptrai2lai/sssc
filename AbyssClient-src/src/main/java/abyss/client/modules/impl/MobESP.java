@@ -5,15 +5,16 @@ import abyss.client.module.Module;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShapes;
 
 public class MobESP extends Module {
     private static boolean registered = false;
@@ -35,7 +36,7 @@ public class MobESP extends Module {
             if (matrices == null || camera == null) return;
 
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
-            VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
+            VertexConsumer vc = immediate.getBuffer(RenderLayers.lines());
 
             Vec3d camPos = camera.getCameraPos();
             matrices.push();
@@ -43,11 +44,11 @@ public class MobESP extends Module {
 
             for (Entity entity : mc.world.getEntities()) {
                 if ((entity instanceof HostileEntity || entity instanceof Monster) && entity.isAlive()) {
-                    WorldRenderer.drawBox(matrices, vc, entity.getBoundingBox(), 1.0f, 0.15f, 0.15f, 1.0f);
+                    VertexRendering.drawOutline(matrices, vc, VoxelShapes.cuboid(entity.getBoundingBox()), 0.0, 0.0, 0.0, 0xFFFF2626, 1.5f);
                 }
             }
 
-            immediate.draw(RenderLayer.getDebugLineStrip(1.5));
+            immediate.draw(RenderLayers.lines());
             matrices.pop();
         });
     }
