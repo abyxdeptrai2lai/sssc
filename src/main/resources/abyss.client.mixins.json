@@ -15,7 +15,9 @@
     "ClientTickMixin",
     "FastPlaceMixin",
     "ViewModelMixin",
-    "XRayMixin"
+    "XRayMixin",
+    "MinecraftClientAccessor",
+    "RenderTickCounterAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
