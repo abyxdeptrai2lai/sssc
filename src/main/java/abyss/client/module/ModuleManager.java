@@ -17,10 +17,10 @@ public final class ModuleManager {
         modules.add(new Zoom());
         modules.add(new Freecam());
         modules.add(new Flight());
-        modules.add(new Fullbright());
+        modules.add(new FullbrightV2());
         modules.add(new FastPlace());
         modules.add(new AutoSprint());
-        modules.add(new AutoTotem());
+        modules.add(new AutoTotemV2());
         modules.add(new FPSBoost());
         modules.add(new NoSlow());
         modules.add(new AntiBlindness());
