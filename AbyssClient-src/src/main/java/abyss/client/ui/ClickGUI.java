@@ -42,6 +42,7 @@ public class ClickGUI extends Screen {
     private final Map<Category, Integer> categoryScroll = new EnumMap<>(Category.class);
     private Module selectedModule = null;
     private Module hoveredModule = null;
+    private Module bindingModule = null;
     private int settingScroll = 0;
 
     public static void markOpenedNow() {
@@ -53,9 +54,17 @@ public class ClickGUI extends Screen {
     }
 
     public static void setKeybindFor(String moduleName, int keyCode) {
-        if (moduleName != null) {
-            CUSTOM_KEYBINDS.put(moduleName, keyCode);
-        }
+        if (moduleName == null || moduleName.isBlank()) return;
+        if (keyCode <= 0) CUSTOM_KEYBINDS.remove(moduleName);
+        else CUSTOM_KEYBINDS.put(moduleName, keyCode);
+    }
+
+    public static void setKeybindFor(Module module, int keyCode) {
+        if (module == null) return;
+        String classKey = module.getClass().getName();
+        if (keyCode <= 0) CUSTOM_KEYBINDS.remove(classKey);
+        else CUSTOM_KEYBINDS.put(classKey, keyCode);
+        module.setKey(keyCode <= 0 ? -1 : keyCode);
     }
 
     public static int getKeybindFor(String moduleName) {
@@ -64,21 +73,44 @@ public class ClickGUI extends Screen {
         if (custom != null) return custom;
         for (Module mod : collectAllModules()) {
             if (moduleName.equalsIgnoreCase(mod.getName())) {
-                for (String mName : new String[]{"getKey", "getKeyCode", "getBind"}) {
-                    try {
-                        Object v = mod.getClass().getMethod(mName).invoke(mod);
-                        if (v instanceof Integer k) return k;
-                    } catch (Exception ignored) {}
-                }
-                for (String fName : new String[]{"key", "keyCode", "bind"}) {
-                    try {
-                        Object v = mod.getClass().getField(fName).get(mod);
-                        if (v instanceof Integer k) return k;
-                    } catch (Exception ignored) {}
-                }
+                int key = mod.getKey();
+                if (key > 0) return key;
             }
         }
         return -1;
+    }
+
+    public static int getKeybindFor(Module module) {
+        if (module == null) return -1;
+        Integer custom = CUSTOM_KEYBINDS.get(module.getClass().getName());
+        if (custom != null) return custom;
+        if (module.getKey() > 0) return module.getKey();
+
+        int sameName = 0;
+        for (Module candidate : collectAllModules()) {
+            if (candidate.getName().equalsIgnoreCase(module.getName())) sameName++;
+        }
+        // Legacy name-based bindings are only safe when the name is unique.
+        return sameName <= 1 ? getKeybindFor(module.getName()) : -1;
+    }
+
+    public boolean isWaitingForKeybind() {
+        return bindingModule != null;
+    }
+
+    public boolean captureKeybind(int keyCode) {
+        if (bindingModule == null) return false;
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            bindingModule = null;
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+            setKeybindFor(bindingModule, -1);
+        } else {
+            setKeybindFor(bindingModule, keyCode);
+        }
+        bindingModule = null;
+        return true;
     }
 
     public ClickGUI() {
@@ -196,7 +228,8 @@ public class ClickGUI extends Screen {
     }
 
     private String getBindText(Module m) {
-        int k = getKeybindFor(m.getName());
+        if (bindingModule == m) return "Press key";
+        int k = getKeybindFor(m);
         if (k > 0) return "K:" + k;
         return "";
     }
@@ -502,6 +535,9 @@ public class ClickGUI extends Screen {
             } else if (button == 1) {
                 selectedModule = (selectedModule == hoveredModule) ? null : hoveredModule;
                 settingScroll = 0;
+                return true;
+            } else if (button == 2) {
+                bindingModule = hoveredModule;
                 return true;
             }
         }
