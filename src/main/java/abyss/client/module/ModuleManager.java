@@ -20,6 +20,7 @@ public final class ModuleManager {
         modules.add(new Zoom());
         modules.add(new FOV());
         modules.add(new ViewModel());
+        modules.add(new XRay());
         modules.add(new Freecam());
         modules.add(new Flight());
         modules.add(new FullbrightV2());
