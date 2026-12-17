@@ -136,7 +136,7 @@ public class Xray extends Module {
         int minX = origin.getX() - RADIUS_XZ;
         int maxX = origin.getX() + RADIUS_XZ;
         int minY = Math.max(mc.world.getBottomY(), origin.getY() - RADIUS_Y);
-        int maxY = Math.min(mc.world.getTopY() - 1, origin.getY() + RADIUS_Y);
+        int maxY = Math.min(mc.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, origin.getX(), origin.getZ()) - 1, origin.getY() + RADIUS_Y);
         int minZ = origin.getZ() - RADIUS_XZ;
         int maxZ = origin.getZ() + RADIUS_XZ;
 
