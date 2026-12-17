@@ -7,13 +7,14 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.chunk.WorldChunk;
 
 public class ChestESP extends Module {
@@ -36,7 +37,7 @@ public class ChestESP extends Module {
             if (matrices == null || camera == null) return;
 
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
-            VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
+            VertexConsumer vc = immediate.getBuffer(RenderLayers.lines());
 
             Vec3d camPos = camera.getCameraPos();
             matrices.push();
@@ -50,13 +51,13 @@ public class ChestESP extends Module {
                     if (chunk == null) continue;
                     for (BlockEntity be : chunk.getBlockEntities().values()) {
                         if (be instanceof ChestBlockEntity) {
-                            WorldRenderer.drawBox(matrices, vc, new Box(be.getPos()), 1.0f, 0.88f, 0.1f, 1.0f);
+                            VertexRendering.drawOutline(matrices, vc, VoxelShapes.cuboid(new Box(be.getPos())), 0.0, 0.0, 0.0, 0xFFFFE01A, 1.5f);
                         }
                     }
                 }
             }
 
-            immediate.draw(RenderLayer.getDebugLineStrip(1.5));
+            immediate.draw(RenderLayers.lines());
             matrices.pop();
         });
     }
