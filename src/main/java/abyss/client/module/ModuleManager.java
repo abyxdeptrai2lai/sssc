@@ -19,6 +19,7 @@ public final class ModuleManager {
         modules.add(new Flight());
         modules.add(new Fullbright());
         modules.add(new FastPlace());
+        modules.add(new AutoSprint());
         modules.add(new AutoTotem());
         modules.add(new FPSBoost());
         modules.add(new NoSlow());
