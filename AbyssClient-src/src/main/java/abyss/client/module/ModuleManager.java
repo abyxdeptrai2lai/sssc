@@ -122,6 +122,7 @@ public class ModuleManager {
         modules.add(new ESP());
         modules.add(new PingSpoof());
         modules.add(new FOVV2());
+        modules.add(new NoJumpDelayV2());
     }
 
     public static ModuleManager getInstance() {
