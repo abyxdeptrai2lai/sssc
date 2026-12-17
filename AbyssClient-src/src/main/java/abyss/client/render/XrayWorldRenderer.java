@@ -106,7 +106,7 @@ public class XrayWorldRenderer {
 
         if (found.isEmpty()) return;
 
-        Vec3d camPos = camera.getPos();
+        Vec3d camPos = camera.getCameraPos();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
