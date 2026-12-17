@@ -65,6 +65,7 @@ public class ClickGUI extends Screen {
     private static final Set<String> PLAYER_MODULES = Set.of("antiblindness");
     private static final Set<String> VISUAL_MODULES = Set.of("zoom");
     private static final Set<String> RENDER_MODULES = Set.of("fullbright", "fpsboost");
+    private static final Set<String> MISC_MODULES = Set.of("autosprint");
     private String activeTopTab = "Modules";
     private Group group = Group.COMBAT;
     private Module selected;
@@ -144,7 +145,8 @@ public class ClickGUI extends Screen {
             case PLAYER -> PLAYER_MODULES.contains(name);
             case VISUALS -> VISUAL_MODULES.contains(name);
             case RENDER -> RENDER_MODULES.contains(name);
-            case WORLD, EXPLOITS, MISC -> false;
+            case MISC -> MISC_MODULES.contains(name);
+            case WORLD, EXPLOITS -> false;
         };
     }
 
