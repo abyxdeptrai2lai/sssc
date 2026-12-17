@@ -120,9 +120,6 @@ public class ModuleManager {
         modules.add(new AntiVoid());
         modules.add(new AntiBlindness());
         modules.add(new ESP());
-        modules.add(new AutoHotbarRefill());
-        modules.add(new AutoBuff());
-        modules.add(new AutoStart());
         modules.add(new PingSpoof());
         modules.add(new FOVV2());
     }
