@@ -59,7 +59,7 @@ public class ClickGUI extends Screen {
         "flight", "freecam", "noslow"
     );
     private static final Set<String> COMBAT_MODULES = Set.of(
-        "killaura", "autocrystal", "crystalaura", "anchoraura", "autototem", "autototem v2", "criticals", "aimbot", "hitbox", "reach"
+        "killaura", "autocrystal", "crystalaura", "anchoraura", "autototem", "autototem v2", "reach"
     );
     private static final Set<String> UTILITY_MODULES = Set.of("keypearl", "fastplace");
     private static final Set<String> PLAYER_MODULES = Set.of("antiblindness");
