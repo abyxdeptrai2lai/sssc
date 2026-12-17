@@ -95,12 +95,11 @@ public class CharacterBgImageUtil {
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             ImageIO.write(processed, "PNG", baos);
-            try (NativeImage nativeImg = NativeImage.read(new ByteArrayInputStream(baos.toByteArray()))) {
-                NativeImageBackedTexture tex = new NativeImageBackedTexture(nativeImg);
+            NativeImage nativeImg = NativeImage.read(new ByteArrayInputStream(baos.toByteArray()));
+            NativeImageBackedTexture tex = new NativeImageBackedTexture(() -> "abyss:char_bg_cutout", nativeImg);
                 Identifier id = Identifier.of("abyss", "char_bg_cutout");
-                mc.getTextureManager().registerTexture(id, tex);
-                loadedId = id;
-            }
+            mc.getTextureManager().registerTexture(id, tex);
+            loadedId = id;
 
             statusText = (removeBgEnabled ? "[Tách nền] " : "[Gốc] ") + candidate.getFileName().toString();
         } catch (Exception e) {
