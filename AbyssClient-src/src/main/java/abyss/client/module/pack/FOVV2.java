@@ -23,6 +23,10 @@ public final class FOVV2 extends Module {
         return instance;
     }
 
+    public void setFov(double fov) {
+        fovSetting.setValue((int) Math.max(30, Math.min(170, Math.round(fov))));
+    }
+
     public double getFov() {
         return fovSetting.getValue();
     }
