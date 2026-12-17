@@ -61,6 +61,7 @@ public class AbyssEspRenderer {
         Vec3d camPos = camera.getCameraPos();
 
         MatrixStack matrices = new MatrixStack();
+        matrices.push();
         matrices.translate(-camPos.x, -camPos.y, -camPos.z);
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
