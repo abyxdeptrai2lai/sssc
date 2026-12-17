@@ -16,7 +16,8 @@
     "FastPlaceMixin",
     "HitBoxMixin",
     "CriticalsMixin",
-    "ViewModelMixin"
+    "ViewModelMixin",
+    "XRayMixin"
   ],
   "injectors": {
     "defaultRequire": 1
