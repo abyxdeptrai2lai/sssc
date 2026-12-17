@@ -13,7 +13,9 @@
     "MinecraftClientMixin",
     "CameraMixin",
     "ClientTickMixin",
-    "FastPlaceMixin"
+    "FastPlaceMixin",
+    "HitBoxMixin",
+    "CriticalsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
