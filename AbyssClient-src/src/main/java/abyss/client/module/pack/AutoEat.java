@@ -64,7 +64,7 @@ public class AutoEat extends Module {
             eating = true;
         }
 
-        mc.player.getInventory().selectedSlot = foodSlot;
+        mc.player.getInventory().setSelectedSlot(foodSlot);
         mc.options.useKey.setPressed(true);
         mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
         waitTicks = Math.max(0, eatCooldownSetting.getValue());
@@ -73,7 +73,7 @@ public class AutoEat extends Module {
     private void stopEating() {
         mc.options.useKey.setPressed(false);
         if (prevSlot >= 0 && prevSlot < 9 && mc.player != null) {
-            mc.player.getInventory().selectedSlot = prevSlot;
+            mc.player.getInventory().setSelectedSlot(prevSlot);
         }
         prevSlot = -1;
         eating = false;
