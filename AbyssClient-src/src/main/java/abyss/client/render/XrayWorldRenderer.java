@@ -11,7 +11,6 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -105,7 +104,6 @@ public class XrayWorldRenderer {
         Vec3d cameraPos = camera.getCameraPos();
         VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
         VertexConsumer vertices = immediate.getBuffer(RenderLayers.debugFilledBox());
-        var positionMatrix = matrices.peek().getPositionMatrix();
 
         for (BlockPos pos : found) {
             BlockState state = mc.world.getBlockState(pos);
@@ -115,11 +113,46 @@ public class XrayWorldRenderer {
             double x1 = pos.getX() - cameraPos.x;
             double y1 = pos.getY() - cameraPos.y;
             double z1 = pos.getZ() - cameraPos.z;
-            VertexRendering.drawFilledBox(matrices, vertices,
-                x1, y1, z1, x1 + 1.0, y1 + 1.0, z1 + 1.0,
+            addBoxQuads(vertices, matrices.peek().getPositionMatrix(),
+                (float) x1, (float) y1, (float) z1,
+                (float) (x1 + 1.0), (float) (y1 + 1.0), (float) (z1 + 1.0),
                 rgba[0], rgba[1], rgba[2], rgba[3]);
         }
 
         immediate.draw(RenderLayers.debugFilledBox());
     }
+    private static void addBoxQuads(VertexConsumer vertices, org.joml.Matrix4f matrix,
+            float x1, float y1, float z1, float x2, float y2, float z2,
+            float red, float green, float blue, float alpha) {
+        vertices.vertex(matrix, x1, y1, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y1, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y1, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x1, y1, z2).color(red, green, blue, alpha);
+
+        vertices.vertex(matrix, x1, y2, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y2, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y2, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x1, y2, z1).color(red, green, blue, alpha);
+
+        vertices.vertex(matrix, x1, y1, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x1, y2, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y2, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y1, z1).color(red, green, blue, alpha);
+
+        vertices.vertex(matrix, x1, y1, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y1, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y2, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x1, y2, z2).color(red, green, blue, alpha);
+
+        vertices.vertex(matrix, x1, y1, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x1, y1, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x1, y2, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x1, y2, z1).color(red, green, blue, alpha);
+
+        vertices.vertex(matrix, x2, y1, z2).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y1, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y2, z1).color(red, green, blue, alpha);
+        vertices.vertex(matrix, x2, y2, z2).color(red, green, blue, alpha);
+    }
+
 }
