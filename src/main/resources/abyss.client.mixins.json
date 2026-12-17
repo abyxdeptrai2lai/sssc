@@ -14,8 +14,6 @@
     "CameraMixin",
     "ClientTickMixin",
     "FastPlaceMixin",
-    "HitBoxMixin",
-    "CriticalsMixin",
     "ViewModelMixin",
     "XRayMixin"
   ],
