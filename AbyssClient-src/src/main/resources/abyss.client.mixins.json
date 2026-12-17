@@ -4,6 +4,7 @@
   "package": "abyss.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "LivingEntityAccessor",
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
     "ClientPlayerEntityMixin"
