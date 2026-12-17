@@ -1,5 +1,7 @@
 package abyss.client.module;
 
+import abyss.client.util.ModuleSettingsStore;
+
 
 
 import abyss.client.modules.impl.PingSpoof;
@@ -125,6 +127,11 @@ public class ModuleManager {
         modules.add(new NoJumpDelayV2());
         modules.add(new AntiCrashV2());
         modules.add(new ViewModelV2());
+
+        // Restore saved values after all module settings have been registered.
+        for (Module module : modules) {
+            ModuleSettingsStore.load(module);
+        }
     }
 
     public static ModuleManager getInstance() {
