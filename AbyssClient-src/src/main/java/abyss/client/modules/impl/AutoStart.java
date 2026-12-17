@@ -263,7 +263,7 @@ public class AutoStart extends Module {
             }
         }
         if (bestSlot != -1) {
-            mc.player.getInventory().selectedSlot = bestSlot;
+            mc.player.getInventory().setSelectedSlot(bestSlot);
         }
     }
 
