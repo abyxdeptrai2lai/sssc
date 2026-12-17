@@ -73,7 +73,7 @@ public class KeyPearl extends Module {
             mc.player.setPitch(88.0f);
         }
 
-        mc.player.getInventory().getSelectedSlot() = pearlHotbar;
+        mc.player.getInventory().setSelectedSlot(pearlHotbar);
         mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
         mc.player.swingHand(Hand.MAIN_HAND);
         lastThrowTime = now;
@@ -82,7 +82,7 @@ public class KeyPearl extends Module {
             mc.player.setPitch(prevPitch);
         }
         if (returnSlotSetting.isEnabled()) {
-            mc.player.getInventory().getSelectedSlot() = prevSlot;
+            mc.player.getInventory().setSelectedSlot(prevSlot);
         }
     }
 }
