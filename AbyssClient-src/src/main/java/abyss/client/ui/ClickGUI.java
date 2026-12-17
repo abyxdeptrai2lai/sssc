@@ -501,6 +501,7 @@ public class ClickGUI extends Screen {
                 return true;
             } else if (button == 1) {
                 selectedModule = (selectedModule == hoveredModule) ? null : hoveredModule;
+                settingScroll = 0;
                 return true;
             }
         }
