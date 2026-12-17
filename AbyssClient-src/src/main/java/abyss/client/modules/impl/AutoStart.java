@@ -213,7 +213,7 @@ public class AutoStart extends Module {
         for (int i = 0; i < 9; i++) {
             ItemStack st = mc.player.getInventory().getStack(i);
             if (!st.isEmpty() && st.isIn(ItemTags.LOGS)) {
-                mc.player.getInventory().selectedSlot = i;
+                mc.player.getInventory().setSelectedSlot(i);
                 mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
                 break;
             }
@@ -225,7 +225,7 @@ public class AutoStart extends Module {
         List<ItemEntity> drops = mc.world.getEntitiesByClass(ItemEntity.class, box, e -> e.isAlive() && pred.test(e.getStack()));
         if (drops.isEmpty()) return false;
         ItemEntity target = drops.get(0);
-        facePos(mc, target.getPos());
+        facePos(mc, target.getEntityPos());
         walkForward(mc);
         return true;
     }
@@ -275,7 +275,7 @@ public class AutoStart extends Module {
         for (int i = 0; i < 9; i++) {
             Item item = mc.player.getInventory().getStack(i).getItem();
             if (item == Items.IRON_PICKAXE || item == Items.STONE_PICKAXE || item == Items.IRON_AXE || item == Items.STONE_AXE) {
-                mc.player.getInventory().selectedSlot = i;
+                mc.player.getInventory().setSelectedSlot(i);
                 return;
             }
         }
