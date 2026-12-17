@@ -4,6 +4,7 @@ import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
 import abyss.client.ui.ClickGUI;
 import net.minecraft.client.Keyboard;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,8 +17,9 @@ public class KeyboardHandler {
     private static long abyss$lastPToggleMs = 0L;
 
     @Inject(method = "onKey", at = @At("HEAD"), cancellable = true)
-    private void abyss$onKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
-        if (action != GLFW.GLFW_PRESS) return;
+    private void abyss$onKey(long window, int action, KeyInput input, CallbackInfo ci) {
+        if (action != GLFW.GLFW_PRESS || input == null) return;
+        int key = input.key();
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || mc.world == null) return;
 
