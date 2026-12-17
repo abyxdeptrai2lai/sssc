@@ -15,11 +15,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class KeyboardHandler {
     private static long abyss$lastPToggleMs = 0L;
 
-    @Inject(method = "onKey", at = @At("HEAD"))
+    @Inject(method = "onKey", at = @At("HEAD"), cancellable = true)
     private void abyss$onKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
         if (action != GLFW.GLFW_PRESS) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || mc.world == null) return;
+
+        if (mc.currentScreen instanceof ClickGUI gui && gui.isWaitingForKeybind()) {
+            if (gui.captureKeybind(key)) {
+                ci.cancel();
+                return;
+            }
+        }
 
         if (key == GLFW.GLFW_KEY_P) {
             long now = System.currentTimeMillis();
@@ -38,7 +45,7 @@ public class KeyboardHandler {
         if (mc.currentScreen != null) return;
 
         for (Module mod : ModuleManager.getInstance().getModules()) {
-            int bound = ClickGUI.getKeybindFor(mod.getName());
+            int bound = ClickGUI.getKeybindFor(mod);
             if (bound <= 0) bound = mod.getKey();
             if (bound > 0 && bound == key) {
                 mod.toggle();
