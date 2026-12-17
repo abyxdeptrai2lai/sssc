@@ -42,6 +42,7 @@ public class ClickGUI extends Screen {
     private final Map<Category, Integer> categoryScroll = new EnumMap<>(Category.class);
     private Module selectedModule = null;
     private Module hoveredModule = null;
+    private int settingScroll = 0;
 
     public static void markOpenedNow() {
         lastOpenedMs = System.currentTimeMillis();
@@ -285,6 +286,8 @@ public class ClickGUI extends Screen {
             renderXrayConfig(context, mouseX, mouseY);
         } else if (selectedModule instanceof FOVV2) {
             renderFovConfig(context, mouseX, mouseY);
+        } else if (selectedModule != null) {
+            renderGenericSettings(context, mouseX, mouseY);
         }
 
         super.render(context, mouseX, mouseY, delta);
@@ -311,6 +314,91 @@ public class ClickGUI extends Screen {
         context.fill(x + 136, y + 21, x + 172, y + 46, ROW_OFF);
         context.drawCenteredTextWithShadow(this.textRenderer, "-5", x + 110, y + 29, TEXT_ACTIVE);
         context.drawCenteredTextWithShadow(this.textRenderer, "+5", x + 154, y + 29, TEXT_ACTIVE);
+    }
+
+    private int getVisibleSettingCount(Module module) {
+        return Math.min(8, module == null ? 0 : module.getSettings().size());
+    }
+
+    private int[] getGenericSettingsRect(Module module) {
+        int visible = getVisibleSettingCount(module);
+        int w = 204;
+        int h = 20 + visible * 16 + 4;
+        int x = Math.max(8, this.width - w - 10);
+        int y = Math.max(24, this.height - h - 12);
+        return new int[]{x, y, w, h};
+    }
+
+    private void renderGenericSettings(DrawContext context, int mouseX, int mouseY) {
+        if (selectedModule == null || selectedModule.getSettings().isEmpty()) return;
+
+        int[] rect = getGenericSettingsRect(selectedModule);
+        int x = rect[0], y = rect[1], w = rect[2], h = rect[3];
+        List<Setting> settings = selectedModule.getSettings();
+        int visible = getVisibleSettingCount(selectedModule);
+        int maxScroll = Math.max(0, settings.size() - visible);
+        settingScroll = Math.max(0, Math.min(settingScroll, maxScroll));
+
+        context.fill(x, y, x + w, y + h, BG_PANEL);
+        context.fill(x, y, x + w, y + 15, BG_HEADER);
+        drawBorder(context, x, y, w, h, BORDER_LOTUS);
+
+        String title = selectedModule.getName() + " Settings";
+        context.drawTextWithShadow(this.textRenderer, title, x + 6, y + 4, TEXT_ACTIVE);
+
+        for (int row = 0; row < visible; row++) {
+            int index = settingScroll + row;
+            Setting setting = settings.get(index);
+            int ry = y + 18 + row * 16;
+            boolean hover = mouseX >= x + 4 && mouseX <= x + w - 4
+                && mouseY >= ry && mouseY < ry + 15;
+            context.fill(x + 4, ry, x + w - 4, ry + 14,
+                hover ? ROW_HOVER : ROW_OFF);
+
+            context.drawTextWithShadow(this.textRenderer, setting.getName(),
+                x + 8, ry + 3, TEXT_OFF);
+
+            String value = setting.formatValue();
+            int valueWidth = this.textRenderer.getWidth(value);
+            context.drawTextWithShadow(this.textRenderer, value,
+                x + w - valueWidth - 8, ry + 3, TEXT_ON);
+        }
+
+        if (settings.size() > visible) {
+            String scrollText = (settingScroll + 1) + "-" + (settingScroll + visible)
+                + "/" + settings.size();
+            int sw = this.textRenderer.getWidth(scrollText);
+            context.drawTextWithShadow(this.textRenderer, scrollText,
+                x + w - sw - 6, y + h - 11, TEXT_MUTED);
+        }
+    }
+
+    private boolean handleGenericSettingsClick(Click click) {
+        if (selectedModule == null || selectedModule.getSettings().isEmpty()) return false;
+
+        int[] rect = getGenericSettingsRect(selectedModule);
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.button();
+        int x = rect[0], y = rect[1], w = rect[2], h = rect[3];
+
+        if (mouseX < x || mouseX > x + w || mouseY < y || mouseY > y + h) {
+            return false;
+        }
+
+        int row = (int) ((mouseY - (y + 18)) / 16);
+        int index = settingScroll + row;
+        List<Setting> settings = selectedModule.getSettings();
+        if (row >= 0 && row < getVisibleSettingCount(selectedModule)
+                && index >= 0 && index < settings.size()) {
+            Setting setting = settings.get(index);
+            switch (setting.getType()) {
+                case BOOLEAN -> setting.toggleBool();
+                case MODE -> setting.cycleMode();
+                case NUMBER -> setting.stepValue(button == 1 ? -1 : 1);
+            }
+        }
+        return true;
     }
 
     private int[] getXrayPanelRect() {
@@ -380,6 +468,13 @@ public class ClickGUI extends Screen {
                 return true;
             }
         }
+        if (selectedModule != null
+                && !(selectedModule instanceof Xray)
+                && !(selectedModule instanceof FOVV2)
+                && handleGenericSettingsClick(click)) {
+            return true;
+        }
+
         if (selectedModule instanceof Xray xray) {
             int[] rect = getXrayPanelRect();
             int x = rect[0], y = rect[1], w = rect[2], h = rect[3];
@@ -410,6 +505,21 @@ public class ClickGUI extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (selectedModule != null
+                && !(selectedModule instanceof Xray)
+                && !(selectedModule instanceof FOVV2)
+                && !selectedModule.getSettings().isEmpty()) {
+            int[] rect = getGenericSettingsRect(selectedModule);
+            int visible = getVisibleSettingCount(selectedModule);
+            if (mouseX >= rect[0] && mouseX <= rect[0] + rect[2]
+                    && mouseY >= rect[1] && mouseY <= rect[1] + rect[3]) {
+                int maxScroll = Math.max(0, selectedModule.getSettings().size() - visible);
+                int direction = verticalAmount > 0 ? -1 : 1;
+                settingScroll = Math.max(0, Math.min(maxScroll, settingScroll + direction));
+                return true;
+            }
+        }
+
         Category[] cats = Category.values();
         int colW = 128;
         int gap = 8;
