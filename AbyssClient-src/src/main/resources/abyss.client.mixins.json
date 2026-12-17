@@ -6,7 +6,9 @@
   "mixins": [
     "NoCrystalAnimMixin",
     "LowFireOverlayMixin",
-    "ClientPlayerEntityMixin"
+    "ClientPlayerEntityMixin",
+    "MinecraftClientAccessor",
+    "RenderTickCounterAccessor"
   ],
   "client": [
     "AbyssHudMixin",
@@ -27,7 +29,9 @@
     "WorldMixin",
     "GameRendererMixin",
     "InGameHudMixin",
-    "ClientPlayNetworkHandlerMixin"
+    "ClientPlayNetworkHandlerMixin",
+    "ViewModelMixin",
+    "XRayMixin"
   ],
   "injectors": {
     "defaultRequire": 1
