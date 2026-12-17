@@ -25,6 +25,7 @@
     "WorldRendererMixin",
     "WorldMixin",
     "GameRendererMixin",
+    "HeldItemRendererMixin",
     "InGameHudMixin",
     "ClientPlayNetworkHandlerMixin"
   ],
