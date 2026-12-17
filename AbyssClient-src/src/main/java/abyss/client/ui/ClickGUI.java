@@ -3,6 +3,7 @@ package abyss.client.ui;
 import abyss.client.Category;
 import abyss.client.module.Module;
 import abyss.client.module.ModuleManager;
+import abyss.client.module.pack.FOVV2;
 import abyss.client.modules.impl.Xray;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -267,9 +268,34 @@ public class ClickGUI extends Screen {
 
         if (selectedModule instanceof Xray) {
             renderXrayConfig(context, mouseX, mouseY);
+        } else if (selectedModule instanceof FOVV2) {
+            renderFovConfig(context, mouseX, mouseY);
         }
 
         super.render(context, mouseX, mouseY, delta);
+    }
+
+    private int[] getFovPanelRect() {
+        int w = 180;
+        int h = 58;
+        int x = Math.max(8, this.width - w - 10);
+        int y = Math.max(24, this.height - h - 12);
+        return new int[]{x, y, w, h};
+    }
+
+    private void renderFovConfig(DrawContext context, int mouseX, int mouseY) {
+        FOVV2 fov = (FOVV2) selectedModule;
+        int[] rect = getFovPanelRect();
+        int x = rect[0], y = rect[1], w = rect[2], h = rect[3];
+        context.fill(x, y, x + w, y + h, BG_PANEL);
+        context.fill(x, y, x + w, y + 15, BG_HEADER);
+        drawBorder(context, x, y, w, h, BORDER_LOTUS);
+        context.drawTextWithShadow(this.textRenderer, "FOV V2 Settings", x + 6, y + 4, TEXT_ACTIVE);
+        context.drawTextWithShadow(this.textRenderer, "FOV: " + (int) fov.getFov(), x + 8, y + 30, TEXT_ON);
+        context.fill(x + 92, y + 21, x + 128, y + 46, ROW_OFF);
+        context.fill(x + 136, y + 21, x + 172, y + 46, ROW_OFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, "-5", x + 110, y + 29, TEXT_ACTIVE);
+        context.drawCenteredTextWithShadow(this.textRenderer, "+5", x + 154, y + 29, TEXT_ACTIVE);
     }
 
     private int[] getXrayPanelRect() {
@@ -322,6 +348,20 @@ public class ClickGUI extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (selectedModule instanceof FOVV2 fov) {
+            int[] rect = getFovPanelRect();
+            int x = rect[0], y = rect[1];
+            if (mouseX >= x && mouseX <= x + rect[2] && mouseY >= y && mouseY <= y + rect[3]) {
+                if (mouseY >= y + 21 && mouseY <= y + 46) {
+                    if (mouseX >= x + 92 && mouseX <= x + 128) {
+                        fov.setFov(fov.getFov() - 5);
+                    } else if (mouseX >= x + 136 && mouseX <= x + 172) {
+                        fov.setFov(fov.getFov() + 5);
+                    }
+                }
+                return true;
+            }
+        }
         if (selectedModule instanceof Xray xray) {
             int[] rect = getXrayPanelRect();
             int x = rect[0], y = rect[1], w = rect[2], h = rect[3];
