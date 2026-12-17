@@ -2,18 +2,21 @@ package abyss.client.module.pack;
 
 import abyss.client.Category;
 import abyss.client.module.Module;
+import abyss.client.ui.Setting;
 
 /**
- * Standalone FOV module ported from the imported ThunderHack source.
- * Kept separate from Zoom to avoid replacing the existing module.
+ * Separate FOV variant ported from the imported source.
+ * It does not replace or modify the existing Zoom module.
  */
 public final class FOVV2 extends Module {
     private static FOVV2 instance;
-    private double fov = 120.0;
+    private final Setting fovSetting;
 
     public FOVV2() {
-        super("FOV V2", "Overrides the game field of view while enabled.", Category.MISC);
+        super("FOV V2", "Adjusts the game field of view while enabled.", Category.MISC);
         instance = this;
+        fovSetting = Setting.number("FOV", 120, 30, 170, 1);
+        addSetting(fovSetting);
     }
 
     public static FOVV2 getInstance() {
@@ -21,10 +24,6 @@ public final class FOVV2 extends Module {
     }
 
     public double getFov() {
-        return Math.max(30.0, Math.min(170.0, fov));
-    }
-
-    public void setFov(double fov) {
-        this.fov = Math.max(30.0, Math.min(170.0, fov));
+        return fovSetting.getValue();
     }
 }
