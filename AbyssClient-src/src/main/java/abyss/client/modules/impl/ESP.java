@@ -7,10 +7,10 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
@@ -19,6 +19,7 @@ import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
 
@@ -42,7 +43,7 @@ public class ESP extends Module {
             if (matrices == null || camera == null) return;
 
             VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
-            VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.5));
+            VertexConsumer vc = immediate.getBuffer(RenderLayers.lines());
 
             Vec3d camPos = camera.getCameraPos();
             float pitchRad = (float) Math.toRadians(camera.getPitch());
@@ -63,13 +64,13 @@ public class ESP extends Module {
                 if (entity == null || entity == mc.player || !entity.isAlive()) continue;
                 Box box = entity.getBoundingBox();
                 if (entity instanceof PlayerEntity) {
-                    WorldRenderer.drawBox(matrices, vc, box, 0.1f, 1.0f, 0.2f, 1.0f);
+                    VertexRendering.drawOutline(matrices, vc, VoxelShapes.cuboid(box), 0.0, 0.0, 0.0, 0xFF1AFF33, 1.5f);
                     drawLine(vc, mat, start, box.getCenter(), 0.1f, 1.0f, 0.2f, 0.9f);
                 } else if (entity instanceof HostileEntity || entity instanceof Monster) {
-                    WorldRenderer.drawBox(matrices, vc, box, 1.0f, 0.15f, 0.15f, 1.0f);
+                    VertexRendering.drawOutline(matrices, vc, VoxelShapes.cuboid(box), 0.0, 0.0, 0.0, 0xFFFF2626, 1.5f);
                     drawLine(vc, mat, start, box.getCenter(), 1.0f, 0.15f, 0.15f, 0.9f);
                 } else if (entity instanceof ItemEntity) {
-                    WorldRenderer.drawBox(matrices, vc, box, 1.0f, 1.0f, 1.0f, 1.0f);
+                    VertexRendering.drawOutline(matrices, vc, VoxelShapes.cuboid(box), 0.0, 0.0, 0.0, 0xFFFFFFFF, 1.5f);
                     drawLine(vc, mat, start, box.getCenter(), 1.0f, 1.0f, 1.0f, 0.85f);
                 }
             }
@@ -83,14 +84,14 @@ public class ESP extends Module {
                     for (BlockEntity be : chunk.getBlockEntities().values()) {
                         if (be instanceof ChestBlockEntity) {
                             Box cb = new Box(be.getPos());
-                            WorldRenderer.drawBox(matrices, vc, cb, 1.0f, 0.88f, 0.1f, 1.0f);
+                            VertexRendering.drawOutline(matrices, vc, VoxelShapes.cuboid(cb), 0.0, 0.0, 0.0, 0xFFFFE01A, 1.5f);
                             drawLine(vc, mat, start, cb.getCenter(), 1.0f, 0.88f, 0.1f, 0.85f);
                         }
                     }
                 }
             }
 
-            immediate.draw(RenderLayer.getDebugLineStrip(1.5));
+            immediate.draw(RenderLayers.lines());
             matrices.pop();
         });
     }
