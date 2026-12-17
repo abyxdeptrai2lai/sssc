@@ -7,18 +7,15 @@ import abyss.client.module.pack.CrystalESP;
 import abyss.client.module.pack.PlayerESP;
 import abyss.client.module.pack.Tracers;
 import abyss.client.module.pack.Xray;
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
@@ -64,59 +61,44 @@ public class AbyssEspRenderer {
         Vec3d camPos = camera.getCameraPos();
 
         MatrixStack matrices = new MatrixStack();
-        matrices.loadIdentity();
         matrices.translate(-camPos.x, -camPos.y, -camPos.z);
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        boolean disableDepth = (xray != null && xray.throughWalls) || baseFinder != null || playerEspOn || crystalEspOn || tracersOn;
-        if (disableDepth) {
-            RenderSystem.disableDepthTest();
-        } else {
-            RenderSystem.enableDepthTest();
-        }
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-
         Matrix4f mat = matrices.peek().getPositionMatrix();
-        Tessellator tess = Tessellator.getInstance();
-        Vec3d rayOrigin = mc.player.getEyePos().add(Vec3d.fromPolar(camera.getPitch(), camera.getYaw()).multiply(0.35));
+
+        boolean seeThrough = (xray != null && xray.throughWalls)
+            || baseFinder != null || playerEspOn || crystalEspOn || tracersOn;
+        RenderLayer lineLayer = seeThrough ? RenderLayers.linesTranslucent() : RenderLayers.lines();
+        RenderLayer fillLayer = RenderLayers.debugFilledBox();
+
+        VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
+        VertexConsumer fillVertices = immediate.getBuffer(fillLayer);
+        VertexConsumer lineVertices = immediate.getBuffer(lineLayer);
+
+        Vec3d rayOrigin = mc.player.getEyePos()
+            .add(Vec3d.fromPolar(camera.getPitch(), camera.getYaw()).multiply(0.35));
 
         if (xray != null) {
             List<BlockPos> ores = xray.getFoundOres();
             if (ores != null && !ores.isEmpty()) {
                 int count = Math.min(ores.size(), MAX_RENDER_ORES);
-
-                BufferBuilder fillBuf = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
                 for (int i = 0; i < count; i++) {
                     BlockPos pos = ores.get(i);
                     Block block = mc.world.getBlockState(pos).getBlock();
                     if (!xray.isTargetOre(block)) continue;
                     float[] rgb = oreColor(block);
-                    addBoxQuads(fillBuf, mat, pos.getX(), pos.getY(), pos.getZ(),
-                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, rgb[0], rgb[1], rgb[2], 0.34f);
-                }
-                try { BufferRenderer.drawWithGlobalProgram(fillBuf.end()); } catch (Exception ignored) {}
-
-                RenderSystem.lineWidth(2.2f);
-                BufferBuilder lineBuf = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-                for (int i = 0; i < count; i++) {
-                    BlockPos pos = ores.get(i);
-                    Block block = mc.world.getBlockState(pos).getBlock();
-                    if (!xray.isTargetOre(block)) continue;
-                    float[] rgb = oreColor(block);
-                    addBoxLines(lineBuf, mat, pos.getX(), pos.getY(), pos.getZ(),
-                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, rgb[0], rgb[1], rgb[2], 1.0f);
+                    addBoxQuads(fillVertices, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                        rgb[0], rgb[1], rgb[2], 0.34f);
+                    addBoxLines(lineVertices, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                        rgb[0], rgb[1], rgb[2], 1.0f);
 
                     if (xray.tracerLines) {
-                        addLine(lineBuf, mat,
+                        addLine(lineVertices, mat,
                             (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                             pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
                             rgb[0], rgb[1], rgb[2], 0.85f);
                     }
                 }
-                try { BufferRenderer.drawWithGlobalProgram(lineBuf.end()); } catch (Exception ignored) {}
             }
         }
 
@@ -124,39 +106,36 @@ public class AbyssEspRenderer {
             List<BlockPos> baseBlocks = baseFinder.getFoundBlocks();
             if (baseBlocks != null && !baseBlocks.isEmpty()) {
                 int count = Math.min(baseBlocks.size(), MAX_RENDER_BASE);
-                RenderSystem.lineWidth(2.0f);
-                BufferBuilder baseLines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
                 for (int i = 0; i < count; i++) {
                     BlockPos pos = baseBlocks.get(i);
-                    addBoxLines(baseLines, mat, pos.getX(), pos.getY(), pos.getZ(),
-                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f, 1.0f, 0.80f, 0.10f, 1.0f);
+                    addBoxLines(lineVertices, mat, pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1f, pos.getY() + 1f, pos.getZ() + 1f,
+                        1.0f, 0.80f, 0.10f, 1.0f);
                     if (baseFinder.tracerLines) {
-                        addLine(baseLines, mat,
+                        addLine(lineVertices, mat,
                             (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
                             pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f,
                             1.0f, 0.80f, 0.10f, 0.75f);
                     }
                 }
-                try { BufferRenderer.drawWithGlobalProgram(baseLines.end()); } catch (Exception ignored) {}
             }
         }
-
-        RenderSystem.lineWidth(1.8f);
-        BufferBuilder lines = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
         for (Entity e : mc.world.getEntities()) {
             if (e == null || e == mc.player || !e.isAlive()) continue;
 
             if (playerEspOn && e instanceof PlayerEntity) {
                 Box b = e.getBoundingBox().expand(0.05);
-                addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                    (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.10f, 0.95f, 1.00f, 0.95f);
+                addBoxLines(lineVertices, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                    (float) b.maxX, (float) b.maxY, (float) b.maxZ,
+                    0.10f, 0.95f, 1.00f, 0.95f);
             }
 
             if (crystalEspOn && e instanceof EndCrystalEntity) {
                 Box b = e.getBoundingBox().expand(0.05);
-                addBoxLines(lines, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
-                    (float) b.maxX, (float) b.maxY, (float) b.maxZ, 0.95f, 0.25f, 0.95f, 0.95f);
+                addBoxLines(lineVertices, mat, (float) b.minX, (float) b.minY, (float) b.minZ,
+                    (float) b.maxX, (float) b.maxY, (float) b.maxZ,
+                    0.95f, 0.25f, 0.95f, 0.95f);
             }
 
             if (tracersOn && (e instanceof PlayerEntity || e instanceof EndCrystalEntity || e instanceof HostileEntity)) {
@@ -164,16 +143,15 @@ public class AbyssEspRenderer {
                 float r = (e instanceof PlayerEntity) ? 1.0f : ((e instanceof EndCrystalEntity) ? 0.85f : 1.0f);
                 float g = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 0.30f : 0.75f);
                 float bCol = (e instanceof PlayerEntity) ? 0.35f : ((e instanceof EndCrystalEntity) ? 1.0f : 0.20f);
-                addLine(lines, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
-                    (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z, r, g, bCol, 0.85f);
+                addLine(lineVertices, mat, (float) rayOrigin.x, (float) rayOrigin.y, (float) rayOrigin.z,
+                    (float) targetCenter.x, (float) targetCenter.y, (float) targetCenter.z,
+                    r, g, bCol, 0.85f);
             }
         }
-        try { BufferRenderer.drawWithGlobalProgram(lines.end()); } catch (Exception ignored) {}
 
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+        immediate.draw(fillLayer);
+        immediate.draw(lineLayer);
+        matrices.pop();
     }
 
     private static float[] oreColor(Block block) {
@@ -201,7 +179,9 @@ public class AbyssEspRenderer {
         return new float[]{0.00f, 0.95f, 1.00f};
     }
 
-    private static void addBoxQuads(BufferBuilder buf, Matrix4f mat, float x1, float y1, float z1, float x2, float y2, float z2, float r, float g, float b, float a) {
+    private static void addBoxQuads(VertexConsumer buf, Matrix4f mat,
+            float x1, float y1, float z1, float x2, float y2, float z2,
+            float r, float g, float b, float a) {
         buf.vertex(mat, x1, y1, z1).color(r, g, b, a);
         buf.vertex(mat, x2, y1, z1).color(r, g, b, a);
         buf.vertex(mat, x2, y1, z2).color(r, g, b, a);
@@ -233,7 +213,9 @@ public class AbyssEspRenderer {
         buf.vertex(mat, x2, y1, z2).color(r, g, b, a);
     }
 
-    private static void addBoxLines(BufferBuilder buf, Matrix4f mat, float x1, float y1, float z1, float x2, float y2, float z2, float r, float g, float b, float a) {
+    private static void addBoxLines(VertexConsumer buf, Matrix4f mat,
+            float x1, float y1, float z1, float x2, float y2, float z2,
+            float r, float g, float b, float a) {
         addLine(buf, mat, x1, y1, z1, x2, y1, z1, r, g, b, a);
         addLine(buf, mat, x2, y1, z1, x2, y1, z2, r, g, b, a);
         addLine(buf, mat, x2, y1, z2, x1, y1, z2, r, g, b, a);
@@ -250,7 +232,9 @@ public class AbyssEspRenderer {
         addLine(buf, mat, x1, y1, z2, x1, y2, z2, r, g, b, a);
     }
 
-    private static void addLine(BufferBuilder buf, Matrix4f mat, float x1, float y1, float z1, float x2, float y2, float z2, float r, float g, float b, float a) {
+    private static void addLine(VertexConsumer buf, Matrix4f mat,
+            float x1, float y1, float z1, float x2, float y2, float z2,
+            float r, float g, float b, float a) {
         buf.vertex(mat, x1, y1, z1).color(r, g, b, a);
         buf.vertex(mat, x2, y2, z2).color(r, g, b, a);
     }
